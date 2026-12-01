@@ -12,7 +12,7 @@
 | Working Capacity Assumption | Solo developer, 6-8 hours/day |
 | Repository | `https://github.com/finn131/portfolio`, public, created 1 Dec 2026 |
 | Branches | `main` production, `dev` daily working branch |
-| Deployment | Vercel, subdomain availability checked on D6 |
+| Deployment | Vercel project `eduardus-defino`, production URL `https://eduardus-defino.vercel.app` (claimed 1 Dec) |
 
 ---
 
@@ -252,23 +252,78 @@ Vercel configuration imported on D1:
 
 # 5. Day Plan
 
-## D1 - Tue 1 Dec 2026 - Foundation + pipeline (Phase 1) - ~4.5h remaining
+## D1 - Tue 1 Dec 2026 - Foundation + pipeline (Phase 1) - Complete
 
-| # | Task | Est |
-|---|---|---:|
-| 1 | ~~Repository setup~~ **Done 1 Dec**: `finn131/portfolio` created public, `main` and `dev` pushed, `.gitignore` for Next.js, PRD, roadmap, and README committed | - |
-| 2 | `create-next-app` with TypeScript and Tailwind CSS v4, App Router | 1h |
-| 3 | Directory layout per PRD 11.3, created only as needed | 0.5h |
-| 4 | Design tokens in `@theme` (PRD 3.2 palette), typography via `next/font` (Geist + Space Grotesk) | 1h |
-| 5 | `src/app/[locale]/` skeleton, `generateStaticParams` for `en` and `id`, `/` redirect to `/en`, middleware for locale normalisation, unknown locale to 404 | 1h |
-| 6 | `.env.example` with `GITHUB_TOKEN` and `NEXT_PUBLIC_SITE_URL`, secrets policy documented | 0.25h |
-| 7 | **Import the repository into Vercel with provisional project name `eduardus-defino`, confirm preview deployment builds and serves** | 1h |
-| 8 | Baseline `next build` clean, commit, Vercel preview URL recorded | 0.25h |
+| # | Task | Est | State |
+|---|---|---:|---|
+| 1 | Repository `finn131/portfolio` created public, `main` and `dev` pushed, Next.js `.gitignore`, PRD, roadmap, README committed | 0.5h | Done |
+| 2 | Next.js scaffold with TypeScript, Tailwind CSS v4, App Router, `src/` directory, `@/*` alias | 1h | Done |
+| 3 | Directory layout created only as needed: `src/app/[locale]`, `src/lib/i18n.ts` | 0.5h | Done |
+| 4 | Design tokens in `@theme` (PRD 3.2 palette), `Geist` + `Space_Grotesk` via `next/font/google` | 1h | Done |
+| 5 | `src/app/[locale]` with `generateStaticParams` for `en` and `id`, `/` to `/en`, unknown locale to 404 | 1h | Done |
+| 6 | `.env.example` with `GITHUB_TOKEN` and `NEXT_PUBLIC_SITE_URL` | 0.25h | Done |
+| 7 | Vercel project `eduardus-defino` created and linked to `finn131/portfolio` | 1h | Done |
+| 8 | Baseline `next build` clean, deployed, URLs recorded | 0.25h | Done |
 
 Exit gate D1:
-- [ ] Vercel preview URL returns the scaffolded homepage in both locales.
-- [ ] `/`, `/en`, `/id`, `/en/projects/x` (unbuilt) all resolve without a 500.
-- [ ] Production pipeline exists before any feature work starts.
+- [x] Vercel returns the scaffolded homepage in both locales.
+- [x] `/`, `/en`, `/id`, `/xx`, `/en/projects/atlas-homeserver` resolve without a 500.
+- [x] Production pipeline exists before feature work starts.
+
+### D1 verified state
+
+| Item | Value |
+|---|---|
+| Local build | `next build` clean, 4.7s type check, 6 static entries |
+| Route table | `/[locale]` partial prerender, `/en` and `/id` static, `/_not-found` static |
+| `/` | 307 to `/en` |
+| `/xx` | 404 |
+| `/en/projects/atlas-homeserver` | 404 (page does not exist yet) |
+| Vercel project | `eduardus-defino`, id `prj_ByhPbcmHG1aofX945F87e4uqpvwp`, framework `nextjs`, linked to `finn131/portfolio`, production branch `main` |
+| Production URL | `https://eduardus-defino.vercel.app`, available and claimed on 1 Dec |
+| Branch aliases | `eduardus-defino-git-dev-…vercel.app` for `dev`, `eduardus-defino-git-main-…vercel.app` for `main` |
+| Domain | `eduardus-defino.vercel.app`, verified, `gitBranch: null` |
+| Env var set | `NEXT_PUBLIC_SITE_URL = https://eduardus-defino.vercel.app` (plain, production and preview) |
+| `GITHUB_TOKEN` | Not set. Anonymous GitHub API returns HTTP 200 for all four repositories |
+| HTTPS header observed | `strict-transport-security: max-age=63072000; includeSubDomains; preload` from Vercel |
+| Commit identity | `Eduardus Defino Ananda Hutama <226067570+finn131@users.noreply.github.com>` |
+
+### D1 implementation notes
+
+Deviations discovered against the planned approach. They are the pattern for D2-D5 work
+on Next.js 16.4.6.
+
+1. `export const dynamicParams = false` is rejected while `cacheComponents: true` is
+   enabled. Unknown locales are rejected in `[locale]/layout.tsx` with `notFound()`.
+   Verified: `/xx` returns 404.
+2. A root `src/app/page.tsx` requires a root layout at `src/app/layout.tsx`. The root
+   layout lives at `src/app/[locale]/layout.tsx`, so the root redirect is declared in
+   `next.config.ts` `redirects()` instead of a root page component.
+3. `params` are async in Next 16. `await params` is required in layouts and pages.
+4. `middleware.ts` is renamed `proxy.ts` in Next 16. Locale normalisation does not need
+   it. No middleware or proxy file exists.
+5. `turbopack.root` is pinned to the repository directory. Without it Next resolves
+   upward to `~/Documents/workspace` and picks up an unrelated `pnpm-lock.yaml`.
+6. Vercel applies Vercel Authentication to preview URLs by default, which returned 302 to
+   `vercel.com/login` on the `dev` branch URL. Protection is now disabled
+   (`ssoProtection: null`) so previews are open. Re-verify on D6: a public portfolio must
+   not sit behind Vercel Authentication.
+7. Local Node is 24.22.1, the Vercel project `nodeVersion` is `26.x`. Both build. Pin the
+   Vercel Node version if any build difference appears (Risk Register: Node version drift).
+8. `globals.css`, `layout.tsx`, and `page.tsx` sit inside `src/app/[locale]/`. The scaffold
+   placeholder page and its stock SVG assets were removed. `src/app/favicon.ico` remains.
+
+### D1 delivered files
+
+```text
+src/app/
+├── favicon.ico
+└── [locale]/
+    ├── globals.css      # @theme tokens, focus-visible ring
+    ├── layout.tsx       # root layout, fonts, locale guard, generateStaticParams
+    └── page.tsx         # name and tagline, EN and ID
+src/lib/i18n.ts          # locales, isLocale, verified UI strings
+```
 
 ## D2 - Wed 2 Dec 2026 - Brand, design system, navigation, i18n (Phase 2) - 7.5h
 
@@ -376,8 +431,8 @@ No feature development. No refactors. Fix-only changes, each one commit and re-v
 
 | # | Task | Est |
 |---|---|---:|
-| 1 | Configure Vercel environment variables: `GITHUB_TOKEN` (optional, server-side only), `NEXT_PUBLIC_SITE_URL` with the final URL | 0.5h |
-| 2 | Check availability of `eduardus-defino.vercel.app`; rename the Vercel project if unavailable; alternates in order: `eduardusdefino`, `defino-portfolio`, `eduardus-defino-ananda` | 0.5h |
+| 1 | Confirm Vercel environment variables. `NEXT_PUBLIC_SITE_URL` was set on D1. Add `GITHUB_TOKEN` (server-side only) only if the anonymous limit becomes a problem | 0.25h |
+| 2 | Confirm `eduardus-defino.vercel.app` still points at the frozen production deployment. Availability was already verified on 1 Dec, so this is confirmation only. Confirm Vercel Authentication is disabled on production and preview URLs | 0.25h |
 | 3 | Promote the frozen `main` commit to production deployment | 0.25h |
 | 4 | Verify HTTPS, redirects, security headers on the live production response | 0.5h |
 | 5 | Production smoke: `/` to `/en`, `/id`, all four project pages in both locales, language switch persistence, external links, 404 and 500, `sitemap.xml` and `robots.txt` reachable | 1h |
@@ -448,7 +503,9 @@ GitHub failure handling, security headers, locale routing, verified-content omis
 | Cybercode attribution unverifiable at build time | Credibility risk on a featured page | Commit-level evidence recorded on D2; page renders attribution only | If evidence missing: render fork statement and links only |
 | LabKeu internal addresses leak into copy or screenshots | Violates PRD 16.3 | Redaction pass on D2, abstract diagrams | Any address found in a build blocks the release until removed |
 | Vercel build failure discovered late | Release day blocked | Pipeline validated from D1, preview deploy per commit | Build breaks on any day: fix same day before new features |
-| Subdomain unavailable | Production URL changed late | Provisional project name from D1, rename on D6, three alternates queued | D6 step 2 |
+| Subdomain availability | Resolved 1 Dec | `eduardus-defino` was claimed on D1 and verified against the production URL | Re-confirm on D6 step 2 |
+| Vercel Node 26.x against local Node 24.22.1 | Build passes locally, fails on Vercel (or the reverse) | Both build the D1 scaffold. Keep the two environments pinned once a difference appears | First build difference: set the Vercel project `nodeVersion` to match local, redeploy `dev` |
+| Vercel Authentication re-enabled on preview URLs | Preview deployments unreadable without a login | Protection disabled on D1 (`ssoProtection: null`) | 302 to `vercel.com/login` on a branch URL: disable protection again |
 | GitHub anonymous rate limit | Metadata hidden | Six-hour revalidate across four repositories is far below the limit; optional `GITHUB_TOKEN` | Add server-side token on Vercel only |
 | Motion causes INP regressions | 23.7 miss | Reduced-motion and pointer-media gating, D5 measurement | INP > 200ms: cut 3 and 4 |
 | Scope creep from future ideas | Schedule slip | PRD 22 features explicitly excluded from v1 | Any request outside PRD 1.5 goals is deferred post-v1 |
