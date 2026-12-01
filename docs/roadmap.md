@@ -10,7 +10,8 @@
 | Roadmap Window | Tue 1 Dec 2026 - Sun 6 Dec 2026 |
 | Release Target | Sun 6 Dec 2026: deploy-only day |
 | Working Capacity Assumption | Solo developer, 6-8 hours/day |
-| Repository | Separate Git repository (`finn131/portfolio`) |
+| Repository | `https://github.com/finn131/portfolio`, public, created 1 Dec 2026 |
+| Branches | `main` production, `dev` daily working branch |
 | Deployment | Vercel, subdomain availability checked on D6 |
 
 ---
@@ -24,9 +25,10 @@ Two rules shape the whole schedule:
 
 1. **Optional content is never a development blocker.** Unverified fields are omitted
    from the UI. No placeholder text, no fabricated claims, no disabled dummy CTAs.
-2. **Deployment risk is removed on D1.** The repository is pushed to GitHub and imported
-   into Vercel on day one, so the production pipeline exists from D2 onward. Preview
-   deployments validate the build every day instead of on the release day.
+2. **Deployment risk is removed on D1.** The repository `finn131/portfolio` exists on
+   GitHub from 1 Dec and is imported into Vercel during D1, so the production pipeline
+   exists from D2 onward. Preview deployments validate the build on every `dev` push
+   instead of on the release day.
 
 Sections that depend on optional content (Skills, Education, Experience, Achievements)
 are built as components but rendered only when their content is verified. If they are
@@ -53,6 +55,26 @@ Source: verified by the owner, plus GitHub API lookups on 1 Dec 2026.
 | Project detail structure | Ten-section case study (PRD 6.2) |
 | Branding direction | Minimalist 3D Cinematic, Graphite & Electric Cyan, dark-only |
 | Bilingual requirement | EN + ID on all routes |
+
+## 2.1.1 Repository Facts
+
+| Item | Value |
+|---|---|
+| Repository | `https://github.com/finn131/portfolio` |
+| Visibility | Public from creation |
+| Production branch | `main` |
+| Working branch | `dev` |
+| Commit identity | `Eduardus Defino Ananda Hutama <226067570+finn131@users.noreply.github.com>` |
+| Commit email policy | GitHub noreply address, set locally in this repository only |
+
+Because the repository is public from day one:
+
+- Commit messages must not describe private infrastructure details (Atlas Homeserver,
+  LabKeu).
+- The pending public contact email (PRD 25.2) is never committed to source. `.gitignore`
+  covers `.env`, `.env.local`, and `.env.*.local`.
+- The outer repository at `~/Documents/workspace` ignores `Project/Portfolio/`, so this
+  repository's files cannot leak into an unrelated commit history.
 
 ## 2.2 Featured Projects (repository URLs verified)
 
@@ -191,15 +213,50 @@ GitHub access: unauthenticated requests return HTTP 200 for all four repositorie
 `GITHUB_TOKEN` is optional. It stays in `.env.example` and is added on Vercel only if the
 60 requests/hour anonymous limit ever becomes a constraint.
 
+## 4.1 Branch and Commit Flow
+
+| Activity | Branch | Vercel effect |
+|---|---|---|
+| Daily task work, commit per completed block | `dev` | Preview deployment per push |
+| End of day, after that day's exit gate passes | merge `dev` into `main` | Production deployment |
+| 6 Dec | merge and tag `v1.0.0` on `main` | Final production URL |
+
+`main` is expected to stay buildable and non-broken at all times. A day whose exit gate
+fails is fixed on `dev` before merging, or the merge is skipped; skipping a merge never
+delays the release date.
+
+Commit convention: Conventional Commits.
+
+| Type | Use |
+|---|---|
+| `chore` | tooling, configuration, scaffolding |
+| `feat` | a section, route, component, or integration |
+| `fix` | correcting existing behavior |
+| `content` | verified content added or updated |
+| `test` | tests added or changed |
+| `docs` | PRD, roadmap, README |
+
+Cut-list applications (section 7) are recorded in the commit message of the commit that
+applies the cut, naming the cut number and the reason.
+
+Vercel configuration imported on D1:
+
+| Setting | Value |
+|---|---|
+| Repository | `finn131/portfolio` |
+| Production branch | `main` |
+| Development branch | `dev` |
+| Project name | provisional `eduardus-defino`, finalized on D6 |
+
 ---
 
 # 5. Day Plan
 
-## D1 - Tue 1 Dec 2026 - Foundation + pipeline (Phase 1) - ~5h remaining
+## D1 - Tue 1 Dec 2026 - Foundation + pipeline (Phase 1) - ~4.5h remaining
 
 | # | Task | Est |
 |---|---|---:|
-| 1 | `git init` in `Project/Portfolio`, `.gitignore`, push to a new separate repository `finn131/portfolio` | 0.5h |
+| 1 | ~~Repository setup~~ **Done 1 Dec**: `finn131/portfolio` created public, `main` and `dev` pushed, `.gitignore` for Next.js, PRD, roadmap, and README committed | - |
 | 2 | `create-next-app` with TypeScript and Tailwind CSS v4, App Router | 1h |
 | 3 | Directory layout per PRD 11.3, created only as needed | 0.5h |
 | 4 | Design tokens in `@theme` (PRD 3.2 palette), typography via `next/font` (Geist + Space Grotesk) | 1h |
