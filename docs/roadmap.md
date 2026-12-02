@@ -297,11 +297,12 @@ on Next.js 16.4.6.
    enabled. Unknown locales are rejected in `[locale]/layout.tsx` with `notFound()`.
    Verified: `/xx` returns 404.
 2. A root `src/app/page.tsx` requires a root layout at `src/app/layout.tsx`. The root
-   layout lives at `src/app/[locale]/layout.tsx`, so the root redirect is declared in
-   `next.config.ts` `redirects()` instead of a root page component.
+   layout lives at `src/app/[locale]/layout.tsx`, so `/` is redirected outside the page
+   tree. It started as `next.config.ts` `redirects()` and moved to `src/proxy.ts` on D2
+   so the target can read the locale cookie.
 3. `params` are async in Next 16. `await params` is required in layouts and pages.
-4. `middleware.ts` is renamed `proxy.ts` in Next 16. Locale normalisation does not need
-   it. No middleware or proxy file exists.
+4. `middleware.ts` is renamed `proxy.ts` in Next 16. The root locale redirect lives in
+   `src/proxy.ts`; a root `page.tsx` is not possible without a root layout (note 2).
 5. `turbopack.root` is pinned to the repository directory. Without it Next resolves
    upward to `~/Documents/workspace` and picks up an unrelated `pnpm-lock.yaml`.
 6. Vercel applies Vercel Authentication to preview URLs by default, which returned 302 to
