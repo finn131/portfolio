@@ -297,11 +297,12 @@ on Next.js 16.4.6.
    enabled. Unknown locales are rejected in `[locale]/layout.tsx` with `notFound()`.
    Verified: `/xx` returns 404.
 2. A root `src/app/page.tsx` requires a root layout at `src/app/layout.tsx`. The root
-   layout lives at `src/app/[locale]/layout.tsx`, so the root redirect is declared in
-   `next.config.ts` `redirects()` instead of a root page component.
+   layout lives at `src/app/[locale]/layout.tsx`, so `/` is redirected outside the page
+   tree. It started as `next.config.ts` `redirects()` and moved to `src/proxy.ts` on D2
+   so the target can read the locale cookie.
 3. `params` are async in Next 16. `await params` is required in layouts and pages.
-4. `middleware.ts` is renamed `proxy.ts` in Next 16. Locale normalisation does not need
-   it. No middleware or proxy file exists.
+4. `middleware.ts` is renamed `proxy.ts` in Next 16. The root locale redirect lives in
+   `src/proxy.ts`; a root `page.tsx` is not possible without a root layout (note 2).
 5. `turbopack.root` is pinned to the repository directory. Without it Next resolves
    upward to `~/Documents/workspace` and picks up an unrelated `pnpm-lock.yaml`.
 6. Vercel applies Vercel Authentication to preview URLs by default, which returned 302 to
@@ -325,24 +326,96 @@ src/app/
 src/lib/i18n.ts          # locales, isLocale, verified UI strings
 ```
 
-## D2 - Wed 2 Dec 2026 - Brand, design system, navigation, i18n (Phase 2) - 7.5h
+## D2 - Wed 2 Dec 2026 - Brand, design system, navigation, i18n (Phase 2) - Complete
 
-| # | Task | Est |
-|---|---|---:|
-| 1 | Abstract ED fusion monogram as inline SVG, favicon set, loading indicator mark | 1.5h |
-| 2 | UI primitives: `Button`, `Card`, `Section`, `SectionHeading`, `Tag`, `LinkIcon` | 1.5h |
-| 3 | Floating transparent navbar with subtle scroll-state change, desktop layout | 1h |
-| 4 | Cinematic overlay menu (desktop) and compact touch sheet menu (mobile), no hover-only paths | 1.5h |
-| 5 | i18n dictionaries, `EN \| ID` switcher, cookie persistence, equivalent-path preservation, no full reload | 1.5h |
-| 6 | Cybercode attribution verification pass: record authored commits, draft attribution wording, redact LabKeu internal addresses from planned copy | 1h |
-| 7 | Contact component rendering GitHub and BuktiKarya now, omitting LinkedIn and email until verified | 0.25h |
+| # | Task | Est | State |
+|---|---|---:|---|
+| 1 | Abstract ED fusion monogram as inline SVG, favicon via `src/app/icon.svg` | 1.5h | Done |
+| 2 | UI primitives: `Button`, `Card`, `Tag`, `Section`, `cx`, icons | 1.5h | Done |
+| 3 | Floating transparent navbar with subtle scroll-state change | 1h | Done |
+| 4 | Overlay menu shared by desktop and mobile, Escape close, focus entry, no hover-only paths | 1.5h | Done |
+| 5 | Locale dictionary, `en \| id` switcher, cookie persistence, equivalent-path and query preservation | 1.5h | Done |
+| 6 | Cybercode attribution evidence recorded, LabKeu redaction rule and enforcement test | 1h | Done |
+| 7 | Contact links render GitHub and BuktiKarya, LinkedIn and email omitted | 0.25h | Done |
 
 Exit gate D2:
-- [ ] Monogram legible at 16px, 32px, favicon size.
-- [ ] Language switch preserves the current page on homepage and on any route.
-- [ ] Full keyboard navigation through navbar and menu, visible focus rings.
-- [ ] Mobile menu operable without hover.
-- [ ] Cybercode fork status and commit evidence recorded in `src/content/projects/`.
+- [x] Monogram legible at 16px, 32px, 48px.
+- [x] Language switch preserves the current page and its query string.
+- [x] Full keyboard navigation through navbar and menu, visible focus rings.
+- [x] Mobile menu operable without hover.
+- [x] Cybercode fork status and commit evidence recorded in `src/content/projects/`.
+
+### D2 verified state
+
+| Item | Value |
+|---|---|
+| `next build` | Clean, 18 e2e tests pass, 4 unit tests pass, `eslint` clean |
+| Route table | `/[locale]` partial prerender, `/en` and `/id` static, `/icon.svg` static, `ƒ Proxy` |
+| Monogram pixel profile | 16px: E spine, three arms, and D bowl render as separate bands, ink 86px of 256; 32px ink 316; 48px ink 549 |
+| Contrast audit | text 17.78:1, text-secondary 7.77:1, accent 11.46:1, silver 12.09:1, muted was 4.09:1, now 4.84:1 on `#0b0d10` |
+| Header geometry | No overlap and no clipping at 1440, 1280, 1024, 768, 390px |
+| axe | Zero violations with `wcag2a`, `wcag2aa`, `wcag22aa` on `/en`, `/id`, and `/id` at 390px |
+| Vercel | `dev` push deployed automatically: `dpl_5UcxAVFQBkEnHkjmPk6hoQAETLHq`, state READY |
+| Favicon | `src/app/icon.svg` served at `/icon.svg`, linked alongside the scaffold `favicon.ico` |
+
+### D2 delivered files
+
+```text
+src/app/icon.svg                              # 32-unit monogram favicon
+src/app/[locale]/layout.tsx                   # skip link, header, main#main, footer
+src/app/[locale]/page.tsx                     # name and tagline anchor, Contact section
+src/app/[locale]/globals.css                  # tokens, focus-visible ring
+src/proxy.ts                                  # "/" resolves to the saved locale
+src/components/brand/monogram.tsx
+src/components/layout/site-header.tsx         # navbar + overlay menu
+src/components/layout/site-footer.tsx
+src/components/layout/copyright-year.tsx
+src/components/navigation/language-switcher.tsx
+src/components/sections/contact-links.tsx
+src/components/ui/{button,card,section,icons}.tsx
+src/config/{links,sections}.ts
+src/lib/{i18n,cx}.ts
+src/content/projects/cybercode.ts             # 18 authored commits, fork attribution
+tests/e2e/{d2,layout}.spec.ts                 # 18 gates
+tests/unit/{i18n,redaction}.test.mts          # 4 gates
+tests/screenshots.mts                         # manual visual helper
+playwright.config.ts
+```
+
+### D2 implementation notes
+
+1. `useSearchParams()` inside a client component marks the component dynamic and breaks
+   prerendering of `/en` and `/id` while `cacheComponents: true`. The switcher reads
+   `window.location.pathname` and `.search` at click time instead. Verified: 18 tests pass
+   and `/en?ref=roadmap` switches to `/id?ref=roadmap`.
+2. `new Date()` is rejected during prerender even inside a client component. `CopyrightYear`
+   uses `useSyncExternalStore` with a null server snapshot.
+3. `--color-text-muted` was refined from the PRD `#687482` to `#74808e`. The PRD value is
+   4.09:1 on the background, under the WCAG 2.2 AA 4.5:1 floor for the small nav and
+   metadata text that uses it. PRD 3.2 allows token refinement during implementation.
+   `#9aa5b1` stays clearly brighter, so the three text levels remain distinguishable.
+4. `src/config/sections.ts` lists section ids only, and labels come from the locale
+   dictionary. Navigation cannot drift from rendered content or hold untranslated strings.
+5. lucide ships no brand marks. GitHub and LinkedIn use simple-icons CC0 path data, kept
+   decorative because the anchor text carries the accessible name.
+6. The overlay menu is one component for both desktop and mobile rather than two menus.
+   Fewer files, identical keyboard and touch behavior, no hover-dependent path. The mobile
+   trigger stays visible at every width.
+7. The menu trigger was previously `sm:hidden`, which left desktop users with no way to
+   open the overlay menu. Fixed.
+8. Attribution evidence captured 2 Dec 2026: `finn131/cybercode` is a fork of
+   `anomalyco/opencode` (MIT, default branch `dev`, created 2026-09-30) with 18 commits
+   authored by `finn131`. `atlas-homeserver`, `heavydesk`, and `labkeu-pentest-report` are
+   not forks; all 28, 22, and 11 commits scanned are authored by `finn131`.
+9. `tests/unit/redaction.test.mts` fails the build if any IPv4 literal appears under
+   `src/content`. The rule is a pattern, not a denylist of the two known lab hosts.
+
+### D2 scope decisions
+
+`src/components/ui/button.tsx` and `card.tsx` exist but are not yet used. They land with
+the project cards in D3. `Button` is anchor-based only: the initial release has no
+state-changing form (PRD 1.5). No loading indicator mark was built; PRD 17.1 calls for
+smart loading rather than a preloader, and the D4 static hero render covers it.
 
 ## D3 - Thu 3 Dec 2026 - Homepage sections + GitHub integration (Phase 3 + Phase 6) - 7h
 

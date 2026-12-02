@@ -1,21 +1,28 @@
-import { isLocale, t, type Locale } from "@/lib/i18n";
+import { ContactLinks } from "@/components/sections/contact-links";
+import { Section } from "@/components/ui/section";
+import { isLocale, t } from "@/lib/i18n";
 
+// Hero and the remaining sections arrive on D3. Contact exists now because its
+// destinations are verified.
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const raw = (await params).locale;
-  const locale: Locale = isLocale(raw) ? raw : "en";
+  const locale = isLocale(raw) ? raw : "en";
   const copy = t(locale);
 
   return (
-    <main className="flex flex-1 flex-col justify-center px-6 py-24 sm:px-12">
-      <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-6xl">
-        {copy.name}
-      </h1>
-      <p className="mt-4 text-lg text-text-secondary sm:text-xl">{copy.tagline}</p>
-      <p className="mt-8 max-w-prose text-text-muted">
-        {locale === "id"
-          ? "Fondasi siap. Hero, About, Projects, dan sisanya menyusul."
-          : "Foundation ready. Hero, About, Projects, and the rest follow."}
-      </p>
-    </main>
+    <>
+      <section id="home" className="scroll-mt-24 px-6 pt-32 pb-20 sm:px-12">
+        <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-6xl">
+          {copy.name}
+        </h1>
+        <p className="mt-4 max-w-prose font-display text-xl text-accent sm:text-2xl">
+          {copy.tagline}
+        </p>
+      </section>
+
+      <Section id="contact" title={copy.nav.contact} intro={copy.contactIntro}>
+        <ContactLinks size="lg" />
+      </Section>
+    </>
   );
 }

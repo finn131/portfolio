@@ -6,7 +6,11 @@
   --color-surface: #12161c;
   --color-surface-raised: #1a2028;
   --color-text: #f2f5f8;
-  --color-text-muted: #687482;
+  /* PRD listed #687482. That measures 4.09:1 on the background, below the WCAG 2.2 AA
+     4.5:1 floor for the small metadata and nav text it is used for. Refined upward per
+     the PRD 3.2 note that tokens may change during implementation. #9aa5b1 stays clearly
+     brighter, so the three text levels remain distinguishable. */
+  --color-text-muted: #74808e;
   --color-text-secondary: #9aa5b1;
   --color-accent: #00d9ff;
   --color-silver: #c4cdd6;
