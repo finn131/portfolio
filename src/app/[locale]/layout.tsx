@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Space_Grotesk } from "next/font/google";
 import { notFound } from "next/navigation";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import { isLocale, t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -15,10 +17,17 @@ export function generateStaticParams() {
   return ["en", "id"].map((locale) => ({ locale }));
 }
 
-export const metadata: Metadata = {
-  title: "Eduardus Defino Ananda Hutama",
-  description: t("en").tagline,
-};
+export async function generateMetadata({
+  params,
+}: LayoutProps<"/[locale]">): Promise<Metadata> {
+  const raw = (await params).locale;
+  const copy = t(isLocale(raw) ? raw : "en");
+
+  return {
+    title: copy.name,
+    description: copy.tagline,
+  };
+}
 
 export default async function LocaleLayout({
   children,
@@ -28,12 +37,26 @@ export default async function LocaleLayout({
   // Unknown locale slugs 404 instead of rendering a wrong-language page.
   if (!isLocale(raw)) notFound();
 
+  const copy = t(raw);
+
   return (
     <html
       lang={raw}
       className={`${geistSans.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col bg-bg text-text">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:rounded-full focus:border focus:border-accent focus:bg-bg focus:px-4 focus:py-2"
+        >
+          {copy.skipToContent}
+        </a>
+        <SiteHeader locale={raw} />
+        <main id="main" className="flex-1">
+          {children}
+        </main>
+        <SiteFooter locale={raw} />
+      </body>
     </html>
   );
 }

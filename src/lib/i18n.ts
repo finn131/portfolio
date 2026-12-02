@@ -4,28 +4,77 @@ export type Locale = (typeof locales)[number];
 
 export const defaultLocale: Locale = "en";
 
-export function isLocale(value: string): value is Locale {
-  return (locales as readonly string[]).includes(value);
+export const LOCALE_COOKIE = "locale";
+
+export function isLocale(value: unknown): value is Locale {
+  return value === "en" || value === "id";
 }
 
-// Verified content only. Fields without approved copy are absent, not approximated.
-export const ui = {
+export function otherLocale(locale: Locale): Locale {
+  return locale === "en" ? "id" : "en";
+}
+
+// "/id/projects/heavydesk" + "en" -> "/en/projects/heavydesk" (PRD 8.3).
+export function pathFor(locale: Locale, path: string): string {
+  const route = path.split(/[?#]/)[0];
+  const suffix = path.slice(route.length);
+  const segments = route.split("/").filter(Boolean);
+
+  if (isLocale(segments[0])) segments[0] = locale;
+  else segments.unshift(locale);
+
+  return `/${segments.join("/")}${suffix}`;
+}
+
+const dictionaries = {
   en: {
-    nav: { home: "Home", projects: "Projects" },
     name: "Eduardus Defino Ananda Hutama",
     tagline: "Building Secure. Engineering Beyond.",
-    switchTo: "Bahasa Indonesia",
     skipToContent: "Skip to content",
+    mainNav: "Main",
+    footerNav: "Footer",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
+    languageSwitch: "Switch language to Bahasa Indonesia",
+    backToTop: "Back to top",
+    rights: "All rights reserved.",
+    contactIntro:
+      "Reach out directly. No form and no tracking: the links below are the shortest path.",
+    nav: {
+      home: "Home",
+      about: "About",
+      projects: "Projects",
+      skills: "Skills",
+      experience: "Experience",
+      contact: "Contact",
+    },
   },
   id: {
-    nav: { home: "Beranda", projects: "Proyek" },
     name: "Eduardus Defino Ananda Hutama",
     tagline: "Building Secure. Engineering Beyond.",
-    switchTo: "English",
     skipToContent: "Lewati ke konten",
+    mainNav: "Utama",
+    footerNav: "Footer",
+    openMenu: "Buka menu",
+    closeMenu: "Tutup menu",
+    languageSwitch: "Ganti bahasa ke English",
+    backToTop: "Kembali ke atas",
+    rights: "Semua hak dilindungi.",
+    contactIntro:
+      "Hubungi langsung. Tanpa form dan tanpa pelacakan: tautan di bawah adalah jalan tercepat.",
+    nav: {
+      home: "Beranda",
+      about: "Tentang",
+      projects: "Proyek",
+      skills: "Keahlian",
+      experience: "Pengalaman",
+      contact: "Kontak",
+    },
   },
 } as const;
 
-export function t(locale: Locale) {
-  return ui[locale];
+export type Copy = (typeof dictionaries)[Locale];
+
+export function t(locale: Locale): Copy {
+  return dictionaries[locale];
 }
