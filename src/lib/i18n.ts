@@ -38,8 +38,6 @@ const dictionaries = {
     languageSwitch: "Switch language to Bahasa Indonesia",
     backToTop: "Back to top",
     rights: "All rights reserved.",
-    contactIntro:
-      "Reach out directly. No form and no tracking: the links below are the shortest path.",
     nav: {
       home: "Home",
       about: "About",
@@ -48,6 +46,18 @@ const dictionaries = {
       experience: "Experience",
       contact: "Contact",
     },
+    cta: {
+      explorePortfolio: "Explore portfolio",
+      contact: "Contact",
+      caseStudy: "View case study",
+      liveDemo: "Live demo",
+      nextProject: "Next project",
+    },
+    contactIntro:
+      "Reach out directly. No form and no tracking: the links below are the shortest path.",
+    projectsIntro:
+      "Four selected projects. Each one has a case study covering the problem, the decisions, and the outcome.",
+    eyebrow: { projects: "Selected work", contact: "Direct connection" },
   },
   id: {
     name: "Eduardus Defino Ananda Hutama",
@@ -60,8 +70,6 @@ const dictionaries = {
     languageSwitch: "Ganti bahasa ke English",
     backToTop: "Kembali ke atas",
     rights: "Semua hak dilindungi.",
-    contactIntro:
-      "Hubungi langsung. Tanpa form dan tanpa pelacakan: tautan di bawah adalah jalan tercepat.",
     nav: {
       home: "Beranda",
       about: "Tentang",
@@ -70,6 +78,18 @@ const dictionaries = {
       experience: "Pengalaman",
       contact: "Kontak",
     },
+    cta: {
+      explorePortfolio: "Jelajahi portofolio",
+      contact: "Kontak",
+      caseStudy: "Lihat studi kasus",
+      liveDemo: "Demo langsung",
+      nextProject: "Proyek berikutnya",
+    },
+    contactIntro:
+      "Hubungi langsung. Tanpa form dan tanpa pelacakan: tautan di bawah adalah jalan tercepat.",
+    projectsIntro:
+      "Empat proyek pilihan. Masing-masing punya studi kasus berisi masalah, keputusan, dan hasilnya.",
+    eyebrow: { projects: "Karya pilihan", contact: "Kontak langsung" },
   },
 } as const;
 

@@ -10,8 +10,6 @@ type Props = {
   className?: string;
 };
 
-// Section is a labelled region and owns its own visible h2: the page has exactly one h1
-// (PRD 13.2 heading hierarchy) and each region gets a heading level.
 export function Section({ id, title, index, intro, children, className }: Props) {
   return (
     <section
@@ -19,16 +17,14 @@ export function Section({ id, title, index, intro, children, className }: Props)
       aria-labelledby={`${id}-heading`}
       className={cx("scroll-mt-24 px-6 py-20 sm:px-12", className)}
     >
+      {/* every section owns one visible h2, the page has one h1 */}
       <header className="mb-10 flex flex-col gap-3">
         {index ? (
           <span className="font-mono text-xs tracking-widest text-accent uppercase">
             {index}
           </span>
         ) : null}
-        <h2
-          id={`${id}-heading`}
-          className="font-display text-3xl tracking-tight sm:text-4xl"
-        >
+        <h2 id={`${id}-heading`} className="font-display text-3xl tracking-tight sm:text-4xl">
           {title}
         </h2>
         {intro ? <p className="max-w-prose text-text-secondary">{intro}</p> : null}

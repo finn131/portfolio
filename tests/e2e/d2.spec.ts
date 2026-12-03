@@ -98,7 +98,7 @@ test("overlay menu works on desktop and moves focus into it", async ({ page }) =
   await expect(page.locator("#site-menu a:focus")).toHaveText(/Home/i);
 
   await page.keyboard.press("Tab");
-  await expect(page.locator("#site-menu a:focus")).toHaveText(/Contact/i);
+  await expect(page.locator("#site-menu a:focus")).toHaveText(/Projects/i);
 });
 
 test("no accessibility violations on either locale", async ({ page }) => {
