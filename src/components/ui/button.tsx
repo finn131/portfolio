@@ -12,12 +12,13 @@ const variants = {
 
 type Props = ComponentProps<"a"> & { variant?: keyof typeof variants };
 
-// Anchor-based only. There is no state-changing form in the initial release (PRD 1.5).
-export function Button({ variant = "primary", className, ...rest }: Props) {
+export function Button({ variant = "primary", className, children, ...rest }: Props) {
   return (
     <a
       className={cx(base, variants[variant], className)}
       {...(rest.target === "_blank" ? { rel: "noopener noreferrer" } : {})}
-    />
+    >
+      {children}
+    </a>
   );
 }
