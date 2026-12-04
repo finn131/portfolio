@@ -3,7 +3,7 @@ import { Geist, Space_Grotesk } from "next/font/google";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { isLocale, t } from "@/lib/i18n";
+import { isLocale, siteUrl, t } from "@/lib/i18n";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -21,11 +21,29 @@ export async function generateMetadata({
   params,
 }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const raw = (await params).locale;
-  const copy = t(isLocale(raw) ? raw : "en");
+  const locale = isLocale(raw) ? raw : "en";
+  const copy = t(locale);
 
   return {
     title: copy.name,
     description: copy.tagline,
+    alternates: {
+      canonical: siteUrl(`/${locale}`),
+      languages: {
+        en: siteUrl("/en"),
+        id: siteUrl("/id"),
+        "x-default": siteUrl("/en"),
+      },
+    },
+    openGraph: {
+      title: copy.name,
+      description: copy.tagline,
+      url: siteUrl(`/${locale}`),
+      type: "website",
+      locale,
+      siteName: copy.name,
+    },
+    twitter: { card: "summary", title: copy.name, description: copy.tagline },
   };
 }
 

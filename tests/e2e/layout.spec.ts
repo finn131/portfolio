@@ -5,7 +5,9 @@ import { expect, test } from "@playwright/test";
 const headerBoxes = async (page: import("@playwright/test").Page) => {
   const boxes = await page.evaluate(() =>
     Array.from(
-      document.querySelectorAll("header nav > a, header nav > ul, header nav > div > button"),
+      document.querySelectorAll(
+        "header nav > a, header nav > ul, header nav > div > a, header nav > div > button",
+      ),
     )
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -49,7 +51,9 @@ test("mobile header keeps the switcher and menu trigger, hides inline nav", asyn
   const boxes = await headerBoxes(page);
 
   expect(boxes.filter((b) => b.tag === "UL")).toHaveLength(0);
-  expect(boxes.filter((b) => b.tag === "BUTTON")).toHaveLength(2);
+  // One menu trigger, plus the brand link and the language switcher anchor.
+  expect(boxes.filter((b) => b.tag === "BUTTON")).toHaveLength(1);
+  expect(boxes.filter((b) => b.tag === "A")).toHaveLength(2);
   expect(boxes[boxes.length - 1].right).toBeLessThanOrEqual(378);
 });
 

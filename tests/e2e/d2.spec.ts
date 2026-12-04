@@ -21,14 +21,14 @@ async function runAxe(page: import("@playwright/test").Page): Promise<AxeResult>
 
 test("language switch preserves the current page", async ({ page }) => {
   await page.goto("/en");
-  await page.getByRole("button", { name: /switch language/i }).click();
+  await page.getByRole("link", { name: /switch language/i }).click();
   await expect(page).toHaveURL(/\/id$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
 });
 
 test("language preference persists across a reload", async ({ page }) => {
   await page.goto("/en");
-  await page.getByRole("button", { name: /switch language/i }).click();
+  await page.getByRole("link", { name: /switch language/i }).click();
   await expect(page).toHaveURL(/\/id$/);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
@@ -36,7 +36,7 @@ test("language preference persists across a reload", async ({ page }) => {
 
 test("language switch preserves a query string", async ({ page }) => {
   await page.goto("/en?ref=roadmap");
-  await page.getByRole("button", { name: /switch language/i }).click();
+  await page.getByRole("link", { name: /switch language/i }).click();
   await expect(page).toHaveURL("/id?ref=roadmap");
 });
 

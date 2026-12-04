@@ -14,6 +14,13 @@ export function otherLocale(locale: Locale): Locale {
   return locale === "en" ? "id" : "en";
 }
 
+// Absolute URL for canonical, OG, sitemap, and JSON-LD. NEXT_PUBLIC_SITE_URL is set on
+// Vercel (D1); the fallback keeps local builds self-consistent.
+export function siteUrl(path = "/"): string {
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://eduardus-defino.vercel.app";
+  return `${base.replace(/\/$/, "")}${path}`;
+}
+
 // "/id/projects/heavydesk" + "en" -> "/en/projects/heavydesk" (PRD 8.3).
 export function pathFor(locale: Locale, path: string): string {
   const route = path.split(/[?#]/)[0];
@@ -58,6 +65,25 @@ const dictionaries = {
     projectsIntro:
       "Four selected projects. Each one has a case study covering the problem, the decisions, and the outcome.",
     eyebrow: { projects: "Selected work", contact: "Direct connection" },
+    sections: {
+      overview: "Overview",
+      problem: "Problem & Objectives",
+      architecture: "Architecture & System Design",
+      development: "Development Process",
+      challenges: "Challenges & Solutions",
+      results: "Results & Outcomes",
+      techstack: "Tech Stack",
+      links: "Project Links",
+    },
+    errors: {
+      notFoundTitle: "Page not found",
+      notFoundBody: "The page you are looking for does not exist or has moved.",
+      serverErrorTitle: "Something went wrong",
+      serverErrorBody:
+        "An unexpected error occurred. You can try again, or go back to the home page.",
+      tryAgain: "Try again",
+      backToHome: "Back to home",
+    },
   },
   id: {
     name: "Eduardus Defino Ananda Hutama",
@@ -90,6 +116,25 @@ const dictionaries = {
     projectsIntro:
       "Empat proyek pilihan. Masing-masing punya studi kasus berisi masalah, keputusan, dan hasilnya.",
     eyebrow: { projects: "Karya pilihan", contact: "Kontak langsung" },
+    sections: {
+      overview: "Ringkasan",
+      problem: "Masalah & Tujuan",
+      architecture: "Arsitektur & Desain Sistem",
+      development: "Proses Pengembangan",
+      challenges: "Tantangan & Solusi",
+      results: "Hasil & Dampak",
+      techstack: "Teknologi",
+      links: "Tautan Proyek",
+    },
+    errors: {
+      notFoundTitle: "Halaman tidak ditemukan",
+      notFoundBody: "Halaman yang kamu cari tidak ada atau sudah pindah.",
+      serverErrorTitle: "Terjadi kesalahan",
+      serverErrorBody:
+        "Ada masalah yang tidak terduga. Coba lagi, atau kembali ke halaman utama.",
+      tryAgain: "Coba lagi",
+      backToHome: "Kembali ke beranda",
+    },
   },
 } as const;
 
