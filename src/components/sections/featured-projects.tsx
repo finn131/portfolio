@@ -1,4 +1,4 @@
-import { ProjectCard } from "@/components/projects/project-card";
+import { ProjectIndexRow } from "@/components/projects/project-card";
 import { Section } from "@/components/ui/section";
 import { projects } from "@/content/projects";
 import { orderProjects } from "@/config/project-order";
@@ -6,8 +6,6 @@ import { readL10nWithFallback } from "@/types/content";
 import type { RepoMetadata } from "@/lib/github";
 import { t, type Locale } from "@/lib/i18n";
 
-// Exactly four cards (PRD 5.3). Order comes from project-order.ts so the strategy can
-// change without touching content or this component.
 export function FeaturedProjects({
   locale,
   metadata,
@@ -28,17 +26,21 @@ export function FeaturedProjects({
       index={copy.eyebrow.projects}
       intro={copy.projectsIntro}
     >
-      <ul className="grid gap-6 md:grid-cols-2">
-        {ordered.map((slug) => {
+      <ul className="border-b border-line">
+        {ordered.map((slug, i) => {
           const project = projects.find((item) => item.slug === slug)!;
 
           return (
-            <li key={slug}>
-              <ProjectCard
+            <li
+              key={slug}
+              className="relative border-t border-line transition-colors motion-reduce:transition-none hover:border-silver"
+            >
+              <ProjectIndexRow
                 project={project}
                 description={readL10nWithFallback(project.description, locale) ?? null}
                 metadata={metadata[slug] ?? null}
                 locale={locale}
+                index={i + 1}
               />
             </li>
           );

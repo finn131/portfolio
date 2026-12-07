@@ -1,6 +1,6 @@
-import { ArrowUpRight, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, Tag } from "@/components/ui/card";
+import { ArrowUpRight } from "lucide-react";
+import { Tag } from "@/components/ui/card";
+import { ProjectCover } from "@/components/projects/project-cover";
 import { t, type Locale } from "@/lib/i18n";
 import type { Project } from "@/content/projects";
 import type { RepoMetadata } from "@/lib/github";
@@ -10,60 +10,66 @@ type Props = {
   description: string | null;
   metadata: RepoMetadata | null;
   locale: Locale;
+  index: number;
 };
 
-// Metadata rows are hidden individually when a value is missing (PRD 7.2, 7.4). No demo
-// button is rendered without a demo URL (PRD 6.2 rule 9).
-export function ProjectCard({ project, description, metadata, locale }: Props) {
+export function ProjectIndexRow({ project, description, metadata, locale, index }: Props) {
   const copy = t(locale);
+  const caseStudyHref = `/${locale}/projects/${project.slug}`;
 
   return (
-    <Card className="flex flex-col gap-5 transition-colors hover:border-silver motion-reduce:transition-none">
-      <div className="flex items-center justify-between gap-4">
-        {metadata?.language ? <Tag>{metadata.language}</Tag> : <span />}
-        {metadata?.stars !== null && metadata?.stars !== undefined ? (
-          <span className="flex items-center gap-1 font-mono text-xs text-text-muted">
-            <Star aria-hidden="true" className="h-3.5 w-3.5" />
-            <span className="sr-only">{locale === "en" ? "Stars" : "Bintang"}</span>
-            {metadata.stars}
+    <div className="group grid gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-4">
+          <span aria-hidden="true" className="font-mono text-xs tracking-[0.3em] text-accent">
+            {String(index).padStart(2, '0')}
           </span>
-        ) : null}
-      </div>
+          {metadata?.language ? <Tag>{metadata.language}</Tag> : null}
+          {metadata?.stars !== null && metadata?.stars !== undefined ? (
+            <span className="font-mono text-xs text-text-muted">
+              <span className="sr-only">{locale === 'en' ? 'Stars' : 'Bintang'}</span>
+              {metadata.stars}
+            </span>
+          ) : null}
+        </div>
 
-      <div>
-        <h3 className="font-display text-2xl tracking-tight">
+        <h3 className="mt-5 font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
           <a
-            href={`/${locale}/projects/${project.slug}`}
-            className="no-underline hover:text-accent"
+            href={caseStudyHref}
+            className="no-underline transition-colors motion-reduce:transition-none pointer-fine:hover:text-accent pointer-fine:group-hover:text-accent"
           >
             {project.name}
+            <span aria-hidden="true" className="absolute inset-0 z-10" />
           </a>
         </h3>
-        {description ? <p className="mt-3 text-text-secondary">{description}</p> : null}
-      </div>
 
-      <div className="mt-auto flex flex-wrap items-center gap-3">
-        <Button href={`/${locale}/projects/${project.slug}`}>{copy.cta.caseStudy}</Button>
-        <a
-          href={`https://github.com/${project.repository}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-mono text-xs tracking-widest text-text-muted uppercase hover:text-accent"
-        >
-          GitHub <ArrowUpRight aria-hidden="true" className="inline h-3 w-3" />
-        </a>
-        {project.demoUrl ? (
+        {description ? <p className="mt-4 max-w-prose text-text-secondary">{description}</p> : null}
+
+        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
           <a
-            href={project.demoUrl}
+            href={`https://github.com/${project.repository}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono text-xs tracking-widest text-text-muted uppercase hover:text-accent"
+            className="relative z-20 font-mono text-xs tracking-widest text-text-muted uppercase transition-colors motion-reduce:transition-none pointer-fine:hover:text-accent"
           >
-            {copy.cta.liveDemo}{" "}
-            <ArrowUpRight aria-hidden="true" className="inline h-3 w-3" />
+            GitHub <ArrowUpRight aria-hidden="true" className="inline h-3 w-3" />
           </a>
-        ) : null}
+          {project.demoUrl ? (
+            <a
+              href={project.demoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative z-20 font-mono text-xs tracking-widest text-text-muted uppercase transition-colors motion-reduce:transition-none pointer-fine:hover:text-accent"
+            >
+              {copy.cta.liveDemo} <ArrowUpRight aria-hidden="true" className="inline h-3 w-3" />
+            </a>
+          ) : null}
+        </div>
       </div>
-    </Card>
+
+      <div className="motion-view pointer-events-none">
+        <ProjectCover slug={project.slug} className="h-auto w-full" />
+      </div>
+    </div>
   );
 }

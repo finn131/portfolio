@@ -1,9 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { heroTier, readDeviceSignals, type HeroTier } from "@/lib/render-tier";
+import { useRef } from "react";
+import { useHeroCanvas } from "@/hooks/use-hero-canvas";
 import { t, type Locale } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { HeroCanvasMount } from "@/components/three/hero-canvas-mount";
 
 // three.js is ~0.9 MB: imported only for browsers that pass the tier check, so reduced
 // motion, touch devices, phone viewports, and software-GL clients never download it.
@@ -15,90 +17,49 @@ const HeroCanvas = dynamic(
 // Hero shows the name, the tagline, and the two CTAs. The opening statement and the
 // first-person introduction are still draft (roadmap 2.3), so they are absent rather than
 // invented (PRD 5.1, PRD 26 note 1). Supplying verified copy is a content-only commit.
-
-// Device tier (PRD 14.1). Signals are read once and cached: they cannot change mid-visit
-// except for reduced motion, which is subscribed to below.
-let cachedTier: HeroTier | null = null;
-
-function readTier(): HeroTier {
-  cachedTier ??= heroTier(readDeviceSignals());
-  return cachedTier;
-}
-
-function useHeroTier(): HeroTier {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const onChange = () => {
-        cachedTier = null; // preference changed: re-read the device signals
-        notify();
-      };
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    readTier,
-    () => "none",
-  );
-}
-
+//
+// The homepage shell is a pure server component. The only client island is the canvas mount,
+// which observes its own box and only renders when the tier check passes. Hydration stays cheap
+// on devices that never see WebGL.
+//
+// This is the editorial hero: one viewport, name as the LCP element, canvas as atmosphere.
+// There is no entrance animation on the name (it is painted in the server HTML with no delay)
+// so that LCP stays on the text. The canvas mount is the only client boundary.
+//
+// The canvas mount observes its own wrapper box; when the hero scrolls out of view the
+// canvas loop pauses, so the main thread stays free on a long page (PRD 14.1).
 export function HeroSection({ locale }: { locale: Locale }) {
   const copy = t(locale);
-  const tier = useHeroTier();
-  const section = useRef<HTMLElement>(null);
-  const [inView, setInView] = useState(true);
-  const [failed, setFailed] = useState(false);
-
-  // The loop pauses when the hero scrolls out of view: an off-screen WebGL loop is pure
-  // cost, and it is the main interaction-latency risk on a long page (PRD 14.1).
-  useEffect(() => {
-    const node = section.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
-      rootMargin: "100px",
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <section
-      ref={section}
       id="home"
-      className="relative scroll-mt-24 overflow-hidden px-6 pt-32 pb-20 sm:px-12"
+      className="relative flex min-h-[100svh] scroll-mt-24 flex-col justify-center overflow-hidden px-6 pt-28 pb-16 sm:px-12 sm:pt-32 sm:pb-24"
     >
-      {/* The gradient is the base layer, so the hero has depth before, during, and
-          without WebGL. */}
-      <StaticHeroFallback />
-      {tier !== "none" && !failed ? (
-        <HeroCanvas
-          loop={tier === "animated" && inView}
-          onError={() => {
-            // Context lost after mount: the gradient underneath is already painted.
-            setFailed(true);
-          }}
-        />
-      ) : null}
+      {/* The gradient is the base layer, so the hero has depth before, during, and without
+          WebGL. */}
+      <StaticHeroBackdrop />
+      <HeroCanvasMount />
 
-      <div className="relative z-10">
-        <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-6xl">
+      <div className="relative z-10 mx-auto w-full max-w-5xl text-center">
+        <h1 className="font-display text-[clamp(2.5rem,9vw,7.5rem)] leading-[0.95] font-bold tracking-tight text-balance">
           {copy.name}
         </h1>
-        <p className="mt-4 max-w-prose font-display text-xl text-accent sm:text-2xl">
-          {copy.tagline}
-        </p>
-        <div className="mt-10 flex flex-wrap gap-3">
-          <a
-            href="#projects"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-bg no-underline hover:bg-[#33e2ff]"
-          >
+
+        {/* Transform-only motion: the text is painted immediately, the offset settles after. */}
+        <div className="motion-rise" style={{ animationDelay: "120ms" }}>
+          <p className="mt-5 font-display text-[clamp(1.125rem,2.6vw,2rem)] leading-tight text-accent sm:mt-7">
+            {copy.tagline}
+          </p>
+        </div>
+
+        <div className="motion-rise mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-12" style={{ animationDelay: "240ms" }}>
+          <Button href="#projects" variant="primary">
             {copy.cta.explorePortfolio}
-          </a>
-          <a
-            href="#contact"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-text no-underline hover:border-silver hover:bg-surface"
-          >
+          </Button>
+          <Button href="#contact" variant="secondary">
             {copy.cta.contact}
-          </a>
+          </Button>
         </div>
       </div>
     </section>
@@ -107,7 +68,7 @@ export function HeroSection({ locale }: { locale: Locale }) {
 
 // Gradient fallback from the PRD 3.2 palette: the hero keeps its depth with reduced motion,
 // without WebGL, with a software renderer, on a touch device, or after a lost context.
-function StaticHeroFallback() {
+function StaticHeroBackdrop() {
   return (
     <div
       aria-hidden="true"
