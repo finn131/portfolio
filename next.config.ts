@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+const isDev = process.env.NODE_ENV === "development";
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -15,7 +17,7 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       // Next ships its own chunks from /_next and the inline bootstrap scripts.
-      "script-src 'self' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-inline'".concat(isDev ? " 'unsafe-eval'" : ""),
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       "font-src 'self' data:",
