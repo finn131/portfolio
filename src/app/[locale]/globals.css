@@ -37,3 +37,79 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* P0 Motion: scroll-driven reveals & entrance animations */
+/* Fallback-safe: CSS Scroll Timeline requires @view-transition OR explicit support */
+
+/* Motion Rise: entrance animation for non-LCP elements (tagline, CTA, etc.) */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-rise {
+  animation: rise 0.6s ease-out both;
+  /* Staggered delay via inline style */
+}
+
+/* Motion View: scroll-driven reveal for cards, covers, sections */
+.motion-view {
+  transform: translateY(24px);
+  transition: transform 0.3s ease;
+  /* Will be triggered via JS intersection observer OR CSS view-timeline when supported */
+}
+
+.motion-view.revealed {
+  transform: translateY(0);
+}
+
+/* Motion Draw: hairline/bottom-border reveal for section numbers */
+.motion-draw {
+  width: 0;
+  height: 2px;
+  background: var(--color-accent);
+  transition: width 0.5s ease;
+  pointer-events: none;
+}
+
+.motion-draw.revealed {
+  width: 100%;
+}
+
+/* Reduced motion: users opt-out of all motion */
+@media (prefers-reduced-motion: reduce) {
+  .motion-rise {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .motion-view {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .motion-draw {
+    width: 100%;
+    height: 2px;
+    background: var(--color-accent);
+    transition: none;
+  }
+}
+
+/* JS-driven reveal on scroll (IntersectionObserver fallback) */
+[data-reveal] {
+  transform: translateY(24px);
+  transition: transform 0.3s ease;
+}
+
+[data-reveal].revealed {
+  transform: translateY(0);
+}

@@ -18,7 +18,11 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
   const caseStudyHref = `/${locale}/projects/${project.slug}`;
 
   return (
-    <div className="group grid gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center">
+    <div
+      className="group grid gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center"
+      data-reveal
+      style={{ animationDelay: `${(index - 1) * 100 + 200}ms` }}
+    >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-4">
           <span aria-hidden="true" className="font-mono text-xs tracking-[0.3em] text-accent">
@@ -67,7 +71,7 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
         </div>
       </div>
 
-      <div className="motion-view pointer-events-none">
+      <div className="pointer-events-none" data-reveal>
         <ProjectCover slug={project.slug} className="h-auto w-full" />
       </div>
     </div>

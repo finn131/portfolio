@@ -35,8 +35,18 @@ function SectionBlock({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24 border-t border-line px-6 py-12 sm:px-12">
-      <h2 className="mb-5 font-display text-2xl tracking-tight">{title}</h2>
+    <section
+      id={id}
+      className="scroll-mt-24 border-t border-line px-6 py-12 sm:px-12 motion-view"
+      data-reveal
+    >
+      <div className="mb-5">
+        <h2 className="font-display text-2xl tracking-tight">{title}</h2>
+        <div
+          className="mt-2 motion-draw h-0.5 w-full bg-accent"
+          aria-hidden="true"
+        />
+      </div>
       {children}
     </section>
   );
