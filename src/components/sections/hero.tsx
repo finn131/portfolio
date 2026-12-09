@@ -1,35 +1,26 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useRef } from "react";
-import { useHeroCanvas } from "@/hooks/use-hero-canvas";
+import { useTilt } from "@/hooks/use-tilt";
 import { t, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { HeroCanvasMount } from "@/components/three/hero-canvas-mount";
-
-// three.js is ~0.9 MB: imported only for browsers that pass the tier check, so reduced
-// motion, touch devices, phone viewports, and software-GL clients never download it.
-const HeroCanvas = dynamic(
-  () => import("@/components/three/hero-object").then((m) => m.HeroCanvas),
-  { ssr: false },
-);
 
 // Hero shows the name, the tagline, and the two CTAs. The opening statement and the
 // first-person introduction are still draft (roadmap 2.3), so they are absent rather than
 // invented (PRD 5.1, PRD 26 note 1). Supplying verified copy is a content-only commit.
 //
-// The homepage shell is a pure server component. The only client island is the canvas mount,
-// which observes its own box and only renders when the tier check passes. Hydration stays cheap
-// on devices that never see WebGL.
+// The canvas mount is the only client island: it reads its own device tier and renders nothing
+// on the server, so the hero shell stays server-rendered and hydration stays cheap on devices
+// that never see WebGL. Its loop pauses when the hero scrolls out of view (PRD 14.1).
 //
 // This is the editorial hero: one viewport, name as the LCP element, canvas as atmosphere.
 // There is no entrance animation on the name (it is painted in the server HTML with no delay)
-// so that LCP stays on the text. The canvas mount is the only client boundary.
-//
-// The canvas mount observes its own wrapper box; when the hero scrolls out of view the
-// canvas loop pauses, so the main thread stays free on a long page (PRD 14.1).
+// so that LCP stays on the text.
 export function HeroSection({ locale }: { locale: Locale }) {
   const copy = t(locale);
+
+  // Tilt vars land on document.documentElement; this is the element that consumes them.
+  useTilt();
 
   return (
     <section
@@ -41,25 +32,36 @@ export function HeroSection({ locale }: { locale: Locale }) {
       <StaticHeroBackdrop />
       <HeroCanvasMount />
 
-      <div className="relative z-10 mx-auto w-full max-w-5xl text-center">
+      <div
+        data-tilt
+        className="relative z-10 mx-auto w-full max-w-5xl text-center"
+      >
         <h1 className="font-display text-[clamp(2.5rem,9vw,7.5rem)] leading-[0.95] font-bold tracking-tight text-balance">
           {copy.name}
         </h1>
 
-        {/* Transform-only motion: the text is painted immediately, the offset settles after. */}
-        <div className="motion-rise" style={{ animationDelay: "120ms" }}>
+        {/* Transform-only motion on the non-LCP elements: the name is painted with no delay. */}
+        <div className="motion-rise motion-rise-no-delay">
           <p className="mt-5 font-display text-[clamp(1.125rem,2.6vw,2rem)] leading-tight text-accent sm:mt-7">
             {copy.tagline}
           </p>
         </div>
 
-        <div className="motion-rise mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-12" style={{ animationDelay: "240ms" }}>
+        <div className="motion-rise motion-rise-no-delay mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-12">
           <Button href="#projects" variant="primary">
             {copy.cta.explorePortfolio}
           </Button>
           <Button href="#contact" variant="secondary">
             {copy.cta.contact}
           </Button>
+        </div>
+
+        {/* Scroll cue: CSS-only pulse, disabled under prefers-reduced-motion */}
+        <div
+          className="scroll-cue absolute bottom-0 left-1/2 -translate-x-1/2 pt-8"
+          aria-hidden="true"
+        >
+          <span className="sr-only">Scroll down</span>
         </div>
       </div>
     </section>

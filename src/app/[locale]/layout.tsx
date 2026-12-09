@@ -3,7 +3,6 @@ import { Geist, Space_Grotesk } from "next/font/google";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { RevealInit } from "@/components/motion/reveal-init";
 import { isLocale, siteUrl, t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -64,7 +63,6 @@ export default async function LocaleLayout({
       className={`${geistSans.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-bg text-text">
-        <RevealInit />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:rounded-full focus:border focus:border-accent focus:bg-bg focus:px-4 focus:py-2"
