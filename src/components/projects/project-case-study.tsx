@@ -4,6 +4,11 @@ import Link from "next/link";
 import { Card, Tag } from "@/components/ui/card";
 import { projectBySlug, type Project, type ProjectSlug } from "@/content/projects";
 import { cybercodeAttribution } from "@/content/projects/cybercode";
+import {
+  narrativeOrder,
+  resolveChapters,
+  type ChapterId,
+} from "@/content/projects/chapters";
 import { narrativeFor, type NarrativeSection } from "@/content/projects/narrative";
 import { t, type Locale } from "@/lib/i18n";
 import type { RepoMetadata } from "@/lib/github";
@@ -25,55 +30,55 @@ const order: ProjectSlug[] = [
   "cybercode",
 ];
 
-// Section order for narrative blocks
-const narrativeOrder: NarrativeSection[] = [
-  "problem",
-  "architecture",
-  "development",
-  "challenges",
-  "results",
-];
-
-// Helper to get section index for display
-function getSectionIndex(id: string): number {
-  if (id === "overview") return 1;
-  if (id === "techstack") return 2;
-  if (id === "links") return 3;
-  if (id === "next-project") return 4;
-  return narrativeOrder.indexOf(id as NarrativeSection) + 1;
+// Chapter content resolution lives here so a chapter and its number cannot disagree.
+function narrativeValue(
+  slug: ProjectSlug,
+  section: NarrativeSection,
+  locale: Locale,
+): string | null {
+  const field = narrativeFor(slug)[section];
+  if (!field) return null;
+  return readL10nWithFallback(field, locale) ?? null;
 }
 
+// P2 Case Study editorial rhythm. The section owns one view timeline (--section-entry in
+// globals.css); counter, title, hairline and body each read progress from that single clock,
+// so a chapter arrives in a fixed order instead of four parts drifting apart. The section itself
+// no longer carries data-reveal: revealing the section and its children separately compounded
+// two opacity ramps over the same scroll distance.
+//
+// Nothing here mutates a class from JS, and the unanimated default state is the finished state:
+// a browser without scroll timelines, or a reduced-motion visitor, sees the settled chapter.
 function SectionBlock({
   id,
   title,
+  index,
   children,
 }: {
-  id: string;
+  id: ChapterId;
   title: string;
+  index: number;
   children: ReactNode;
 }) {
-  const idx = getSectionIndex(id);
-
   return (
     <section
       id={id}
-      className="scroll-mt-24 border-t border-line px-6 py-12 sm:px-12"
-      data-reveal
+      className="section-reveal scroll-mt-24 border-t border-line px-6 py-16 sm:px-12 sm:py-20"
     >
-      <div className="mb-5">
-        <div className="flex items-center gap-3">
-          <h2 className="font-display text-2xl tracking-tight motion-lift">{title}</h2>
-          {idx > 0 && (
-            <span
-              className="font-mono text-xs tracking-[0.2em] text-accent motion-lift"
-              aria-hidden="true"
-            >
-              0{idx}
-            </span>
-          )}
-        </div>
+      <div>
+        <span
+          className="section-counter block font-mono text-xs tracking-[0.2em] text-accent"
+          aria-hidden="true"
+        >
+          {String(index).padStart(2, "0")}
+        </span>
+        <h2 className="section-title mt-3 font-display text-2xl tracking-tight sm:text-3xl">
+          {title}
+        </h2>
+        {/* Hairline lags the counter and the title, and draws on --motion-ease-in-out so the
+            rule accelerates through the chapter instead of snapping out at entry. */}
         <div
-          className="mt-2 motion-draw h-0.5 w-full bg-accent"
+          className="motion-draw mt-3 h-0.5 w-full bg-accent"
           aria-hidden="true"
         />
       </div>
@@ -86,19 +91,22 @@ function NarrativeBlock({
   slug,
   section,
   locale,
+  index,
 }: {
   slug: ProjectSlug;
   section: NarrativeSection;
   locale: Locale;
+  index: number;
 }) {
   const copy = t(locale);
-  const field = narrativeFor(slug)[section];
-  if (!field) return null;
-  const value = readL10nWithFallback(field, locale);
-  if (value === undefined) return null;
+  const value = narrativeValue(slug, section, locale);
+  if (value === null) return null;
   return (
-    <SectionBlock id={section} title={copy.sections[section]}>
-      <p className="max-w-prose whitespace-pre-line text-text-secondary motion-lift" style={{ animationDelay: "100ms" }}>{value}</p>
+    <SectionBlock id={section} title={copy.sections[section]} index={index}>
+      {/* section-body settles last, after the counter, title and hairline have ruled the
+          chapter. animationDelay was dropped: on a timeline-driven animation it shifts the
+          scroll range itself, which is the opposite of the pacing being asked for. */}
+      <p className="section-body mt-6 max-w-prose whitespace-pre-line text-text-secondary">{value}</p>
     </SectionBlock>
   );
 }
@@ -141,6 +149,25 @@ function AttributionBlock({ locale }: { locale: Locale }) {
   );
 }
 
+// The chapters that actually render, in page order. Counters and rendering both read this one
+// list, so a chapter number can never disagree with the chapter on screen.
+// The chapters that render, in page order. Counters and rendering both read this one list, so a
+// number can never disagree with the chapter printed beside it (see chapters.ts).
+function presentChapters(
+  slug: ProjectSlug,
+  locale: Locale,
+  hasDescription: boolean,
+): ChapterId[] {
+  const ids: ChapterId[] = [];
+  if (hasDescription) ids.push("overview");
+  for (const section of narrativeOrder) {
+    if (narrativeValue(slug, section, locale) !== null) ids.push(section);
+  }
+  // tech stack, links and the next project always render: their content is verified.
+  ids.push("techstack", "links", "next-project");
+  return ids;
+}
+
 export function ProjectCaseStudy({ project, description, metadata, locale }: Props) {
   const copy = t(locale);
   const nextProject = projectBySlug(order[(order.indexOf(project.slug) + 1) % order.length]);
@@ -148,64 +175,63 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
     ? readL10nWithFallback(nextProject.description, locale)
     : undefined;
   const repoUrl = `https://github.com/${project.repository}`;
+  const chapters = resolveChapters(presentChapters(project.slug, locale, description !== null));
+  const indexOf = (id: ChapterId) => chapters.findIndex((c) => c.id === id) + 1;
 
   return (
     <>
-      <section className="scroll-mt-24 px-6 pt-32 pb-16 sm:px-12">
+      <section className="scroll-mt-24 px-6 pt-32 pb-20 sm:px-12 sm:pb-24">
         <div className="flex flex-wrap gap-2" data-reveal>
-          {metadata?.language ? <span className="motion-lift"><Tag>{metadata.language}</Tag></span> : null}
-          {project.slug === "cybercode" ? (
-            <span className="motion-lift"><Tag>Fork</Tag></span>
-          ) : null}
+          {metadata?.language ? <Tag>{metadata.language}</Tag> : null}
+          {project.slug === "cybercode" ? <Tag>Fork</Tag> : null}
         </div>
-        <h1 className="mt-6 font-display text-4xl leading-tight tracking-tight sm:text-6xl motion-lift" style={{ animationDelay: "120ms" }}>
+        <h1 className="mt-6 font-display text-4xl leading-tight tracking-tight sm:text-6xl">
           {project.name}
         </h1>
         {description ? (
-          <p className="mt-4 max-w-prose text-lg text-text-secondary motion-lift" style={{ animationDelay: "140ms" }}>{description}</p>
+          <p className="mt-4 max-w-prose text-lg text-text-secondary">{description}</p>
         ) : null}
         <div className="mt-9 flex flex-wrap gap-3" data-reveal>
           <a
-            className="inline-flex items-center gap-2 rounded-full border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-bg no-underline hover:bg-[#33e2ff] motion-lift"
+            className="motion-lift inline-flex items-center gap-2 rounded-full border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-bg no-underline hover:bg-[#33e2ff]"
             href={repoUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
-            GitHub <ArrowUpRight className="h-3.5 w-3.5 motion-lift" aria-hidden="true" />
+            GitHub <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
-              className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-text no-underline hover:border-silver hover:bg-surface motion-lift"
+              className="motion-lift inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-text no-underline hover:border-silver hover:bg-surface"
               href={project.demoUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
-              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5 motion-lift" aria-hidden="true" />
+              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : null}
         </div>
       </section>
 
       {description ? (
-        <SectionBlock id="overview" title={copy.sections.overview}>
-          <p className="max-w-prose text-text-secondary">{description}</p>
+        <SectionBlock id="overview" title={copy.sections.overview} index={indexOf("overview")}>
+          <p className="section-body mt-6 max-w-prose text-text-secondary">{description}</p>
         </SectionBlock>
       ) : null}
 
-      {(["problem", "architecture", "development", "challenges", "results"] as const).map(
-        (section) => (
-          <NarrativeBlock
-            key={section}
-            slug={project.slug}
-            section={section}
-            locale={locale}
-          />
-        ),
-      )}
+      {narrativeOrder.map((section) => (
+        <NarrativeBlock
+          key={section}
+          slug={project.slug}
+          section={section}
+          locale={locale}
+          index={indexOf(section)}
+        />
+      ))}
 
-      <SectionBlock id="techstack" title={copy.sections.techstack}>
-        <div className="flex flex-wrap gap-2" data-reveal>
-          {metadata?.language ? <span className="motion-lift"><Tag>{metadata.language}</Tag></span> : null}
+      <SectionBlock id="techstack" title={copy.sections.techstack} index={indexOf("techstack")}>
+        <div className="section-body mt-6 flex flex-wrap gap-2">
+          {metadata?.language ? <Tag>{metadata.language}</Tag> : null}
           {metadata?.pushedAt ? (
             <Tag>
               {locale === "en" ? "Updated" : "Diperbarui"}{" "}
@@ -216,45 +242,45 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
         {project.slug === "cybercode" ? <AttributionBlock locale={locale} /> : null}
       </SectionBlock>
 
-      <SectionBlock id="links" title={copy.sections.links}>
-        <div className="flex flex-wrap gap-3 motion-lift" style={{ animationDelay: "140ms" }}>
+      <SectionBlock id="links" title={copy.sections.links} index={indexOf("links")}>
+        <div className="section-body mt-6 flex flex-wrap gap-3">
           <a
-            className="inline-flex items-center gap-2 rounded-full border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-bg no-underline hover:bg-[#33e2ff] motion-lift"
+            className="motion-lift inline-flex items-center gap-2 rounded-full border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-bg no-underline hover:bg-[#33e2ff]"
             href={repoUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
-            github.com <ArrowUpRight className="h-3.5 w-3.5 motion-lift" aria-hidden="true" />
+            github.com <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
-              className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-text no-underline hover:border-silver hover:bg-surface motion-lift"
+              className="motion-lift inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-text no-underline hover:border-silver hover:bg-surface"
               href={project.demoUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
-              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5 motion-lift" aria-hidden="true" />
+              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : null}
         </div>
       </SectionBlock>
 
       {nextProject ? (
-        <SectionBlock id="next-project" title={copy.cta.nextProject}>
-          <Card className="flex max-w-prose flex-col gap-3 motion-lift" style={{ animationDelay: "180ms" }}>
-            <h3 className="font-display text-2xl tracking-tight motion-lift">
+        <SectionBlock id="next-project" title={copy.cta.nextProject} index={indexOf("next-project")}>
+          <Card className="section-body mt-6 flex max-w-prose flex-col gap-3">
+            <h3 className="font-display text-2xl tracking-tight">
               <Link
-                className="no-underline hover:text-accent motion-lift"
+                className="no-underline transition-colors duration-200 motion-reduce:transition-none hover:text-accent"
                 href={`/${locale}/projects/${nextProject.slug}`}
               >
                 {nextProject.name}
               </Link>
             </h3>
             {nextDescription ? (
-              <p className="text-text-secondary motion-lift" style={{ animationDelay: "60ms" }}>{nextDescription}</p>
+              <p className="text-text-secondary">{nextDescription}</p>
             ) : null}
-            <p className="motion-lift" style={{ animationDelay: "80ms" }}>
-              <Link className="text-accent no-underline hover:text-accent motion-lift" href={`/${locale}/projects/${nextProject.slug}`}>
+            <p>
+              <Link className="text-accent no-underline hover:text-accent" href={`/${locale}/projects/${nextProject.slug}`}>
                 {copy.cta.caseStudy}
               </Link>
             </p>

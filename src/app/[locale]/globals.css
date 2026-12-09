@@ -87,6 +87,126 @@ body {
   }
 }
 
+/* P1 Project Index kinetics.
+
+   One choreographed moment per row, driven from CSS only: no React state, no class toggling,
+   no per-pointer math. Timing is transform/opacity exclusively, and every part shares
+   --motion-ease-out-expo, so the row reads as one gesture rather than four animations.
+
+   Delays live on the hovered state, never on the base rule. Hovering resolves in sequence;
+   leaving a row resolves immediately, which is what keeps a fast pointer sweep from feeling
+   like sticky trailing animations.
+
+   Gated to (hover: hover) and (pointer: fine): touch devices get the static composition,
+   and prefers-reduced-motion: reduce opts out entirely. */
+.project-row__sweep {
+  transform-origin: left center;
+  /* scaleX, not width: the previous row animated width, which reflowed the row on hover. */
+  transform: scaleX(0);
+}
+
+.project-row__cover {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Non-motion hover feedback stays available when motion is off: reduced motion means no
+   movement, not no feedback. Color only, so a reduced-motion visitor can still tell which row
+   the pointer is on. */
+@media (hover: hover) and (pointer: fine) {
+  .project-row:hover .project-row__title-link,
+  .project-row:focus-within .project-row__title-link {
+    color: var(--color-accent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* One clock, one easing: the sweep and the depth layer resolve on the slow token, the three
+     transform beats on the base token. Nothing here invents its own timing. */
+  .project-row__sweep {
+    transition: transform var(--motion-duration-slow) var(--motion-ease-out-expo);
+  }
+
+  .project-row__cover {
+    transition: box-shadow var(--motion-duration-slow) var(--motion-ease-out-expo);
+  }
+
+  .project-row__cover-art,
+  .project-row__title,
+  .project-row__meta {
+    transition: transform var(--motion-duration-base) var(--motion-ease-out-expo);
+    will-change: transform;
+  }
+
+  .project-row__title-link {
+    transition: color var(--motion-duration-base) var(--motion-ease-out-expo);
+  }
+
+  .project-row:hover .project-row__sweep,
+  .project-row:focus-within .project-row__sweep {
+    transform: scaleX(1);
+  }
+
+  /* Depth. Deliberately confined to the cover: an accent wash over decorative artwork plus a
+     cold cast shadow. A wash under the text column would raise the local background luminance
+     and pull --color-text-muted back under the WCAG floor PRD 3.2 was tuned to. box-shadow is a
+     paint change; it does not reflow, which is why the row still never shifts. */
+  .project-row__cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--motion-duration-slow) var(--motion-ease-out-expo);
+    background: radial-gradient(
+      78% 100% at 88% 6%,
+      color-mix(in oklab, var(--color-accent) 11%, transparent),
+      transparent 70%
+    );
+  }
+
+  .project-row:hover .project-row__cover,
+  .project-row:focus-within .project-row__cover {
+    box-shadow:
+      0 22px 44px -26px color-mix(in oklab, var(--color-accent) 38%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 16%, transparent);
+  }
+
+  .project-row:hover .project-row__cover::after,
+  .project-row:focus-within .project-row__cover::after {
+    opacity: 1;
+  }
+
+  /* The cover scales past its own clipped box and drifts more than the text column, so the two
+     planes separate. Clipping lives on .project-row__cover, never on the row. */
+  .project-row:hover .project-row__cover-art,
+  .project-row:focus-within .project-row__cover-art {
+    transform: scale(1.04) translateY(-6px);
+    transition-delay: 40ms;
+  }
+
+  .project-row:hover .project-row__title,
+  .project-row:focus-within .project-row__title {
+    transform: translateY(-3px);
+    transition-delay: 80ms;
+  }
+
+  .project-row:hover .project-row__title-link,
+  .project-row:focus-within .project-row__title-link {
+    color: var(--color-accent);
+    transition-delay: 80ms;
+  }
+
+  /* Metadata lifts 2px only. No opacity fade: these carry real contrast values
+     (PRD 3.2 refined them up to the WCAG floor), and dimming them on hover would trade
+     legibility for choreography. */
+  .project-row:hover .project-row__meta,
+  .project-row:focus-within .project-row__meta {
+    transform: translateY(-2px);
+    transition-delay: 120ms;
+  }
+}
+
 /* Scroll reveals: native CSS scroll-driven animation. No JS, no class mutation, so a streamed
    chunk can never disagree with the class React hydrates. Default state is visible: browsers
    without a scroll timeline simply render the content, and nothing above the fold is hidden. */
@@ -97,6 +217,12 @@ body {
 @keyframes draw {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
+}
+/* Never dips below 0.55: at 0.4 the cyan counter would compute under the 4.5:1 floor axe
+   audits against, and a chapter number should read as printed, not as a fading ghost. */
+@keyframes counter-activate {
+  from { opacity: 0.55; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 
 @supports (animation-timeline: view()) {
@@ -111,6 +237,40 @@ body {
       animation-timeline: view();
       animation-range: entry 0% entry 45%;
     }
+
+    /* P2 Case Study editorial rhythm.
+       The chapter owns one view timeline and every part of its header reads progress from it,
+       so the counter, the hairline, the title and the body are one sequence with one clock.
+       Four independent view() timelines drift apart as soon as the parts have different
+       heights, which is what made the previous chapter reveals feel unordered. */
+    .section-reveal {
+      view-timeline-name: --section-entry;
+      view-timeline-axis: block;
+    }
+    .section-reveal .section-counter {
+      animation: counter-activate var(--motion-duration-base) var(--motion-ease-out-expo) both;
+      animation-timeline: --section-entry;
+      /* Entry only: the number switches on as the chapter arrives, then holds. */
+      animation-range: entry 0% entry 25%;
+    }
+    .section-reveal .section-title {
+      animation: reveal var(--motion-duration-base) var(--motion-ease-out-expo) both;
+      animation-timeline: --section-entry;
+      animation-range: entry 0% entry 35%;
+    }
+    /* Hairline refinement: it lags the counter and title, and draws with --motion-ease-in-out
+       so the rule accelerates through the chapter instead of snapping out at the start. */
+    .section-reveal .motion-draw {
+      animation: draw var(--motion-duration-base) var(--motion-ease-in-out) both;
+      animation-timeline: --section-entry;
+      animation-range: entry 15% entry 60%;
+    }
+    .section-reveal .section-body {
+      animation: reveal var(--motion-duration-base) var(--motion-ease-out-expo) both;
+      animation-timeline: --section-entry;
+      /* Body copy is the last thing to settle: the chapter rules first, then the prose. */
+      animation-range: entry 25% entry 75%;
+    }
   }
 }
 
@@ -118,6 +278,31 @@ body {
 .motion-draw {
   transform-origin: left center;
   pointer-events: none;
+}
+
+/* P2 editorial pull-quote. Content-agnostic on purpose: the narrative slots are empty at the
+   D5 content freeze (roadmap 2.4), so no quote renders today. The treatment exists the moment
+   a verified quote is added, without another motion commit. */
+blockquote {
+  max-width: 65ch;
+  margin-block: 1.5rem;
+  padding-inline-start: 1.25rem;
+  border-inline-start: 2px solid var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--color-silver);
+}
+blockquote cite {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 /* Scroll Cue: visual indicator that scroll is possible */
@@ -158,17 +343,35 @@ body {
   .motion-rise,
   [data-reveal],
   .motion-draw,
+  .section-counter,
+  .section-title,
+  .section-body,
   .scroll-cue::after {
     animation: none;
   }
   .motion-rise,
   [data-reveal],
-  .motion-draw {
+  .motion-draw,
+  .section-counter,
+  .section-title,
+  .section-body {
     opacity: 1;
     transform: none;
   }
   .motion-lift,
   [data-tilt] {
+    transition: none;
+  }
+  /* Hover kinetics are already gated behind (prefers-reduced-motion: no-preference);
+     this makes the opt-out unconditional so no part is left mid-transition. The row sweep
+     rests at scaleX(0) in every mode, so nothing is withheld here. */
+  .project-row__cover,
+  .project-row__cover::after,
+  .project-row__cover-art,
+  .project-row__title,
+  .project-row__title-link,
+  .project-row__meta,
+  .project-row__sweep {
     transition: none;
   }
   .scroll-cue::after {

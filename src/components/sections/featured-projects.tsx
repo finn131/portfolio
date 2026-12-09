@@ -33,7 +33,7 @@ export function FeaturedProjects({
           return (
             <li
               key={slug}
-              className="relative border-t border-line transition-colors motion-reduce:transition-none hover:border-silver"
+              className="relative border-t border-line transition-colors duration-200 ease-[var(--motion-ease-out-expo)] motion-reduce:transition-none hover:border-silver"
             >
               <ProjectIndexRow
                 project={project}
