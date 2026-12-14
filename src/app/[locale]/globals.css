@@ -331,6 +331,11 @@ blockquote cite {
     transparent 72%
   );
   opacity: 0.6;
+  /* Pointer follow. `translate` is separate from `transform` so the breathing keyframes below
+     can own scale/opacity without the two overwriting each other. Variables are written by the
+     HeroTilt island; when nothing writes them the glow sits centred. */
+  translate: var(--glow-x, 0px) var(--glow-y, 0px);
+  transition: translate var(--motion-duration-slow) var(--motion-ease-out-expo);
 }
 
 @keyframes hero-glow-breathe {
@@ -382,6 +387,44 @@ blockquote cite {
 @media (prefers-reduced-motion: no-preference) {
   .hero-glow::before {
     animation: hero-glow-breathe 7s var(--motion-ease-in-out) infinite;
+  }
+}
+
+/* Cursor accent.
+
+   A soft ring that trails the pointer. The native cursor stays visible on purpose: this is an
+   accent, not a replacement, so text selection, resize handles and the OS cursor all keep
+   working, and keyboard or touch visitors never see a dangling element. The ring is
+   pointer-events:none and aria-hidden, so it is invisible to assistive tech and to hit testing.
+   Position comes from --cursor-x/--cursor-y, written by the CursorAccent island once per frame;
+   opacity is toggled by a data attribute so the ring does not animate on first paint. */
+.cursor-accent {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 1px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  translate: var(--cursor-x, -100px) var(--cursor-y, -100px);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-out-expo);
+  /* Compositor-only: the ring never triggers layout or paint on the page beneath it. */
+  will-change: translate;
+}
+
+.cursor-accent[data-visible="true"] {
+  opacity: 0.55;
+}
+
+/* No ring at all on touch, coarse pointers, or when motion is reduced. The element is not even
+   rendered in those cases (the island returns early), and this is the belt to that braces. */
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-accent {
+    display: none;
   }
 }
 
@@ -453,6 +496,8 @@ blockquote cite {
   }
   .hero-glow::before {
     opacity: 0.55;
+    translate: none;
+    transition: none;
   }
   /* Hover kinetics are already gated behind (prefers-reduced-motion: no-preference);
      this makes the opt-out unconditional so no part is left mid-transition. The row sweep

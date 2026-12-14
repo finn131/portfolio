@@ -3,6 +3,7 @@ import { Geist, Space_Grotesk } from "next/font/google";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { CursorAccent } from "@/components/motion/cursor-accent";
 import { isLocale, siteUrl, t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -74,6 +75,7 @@ export default async function LocaleLayout({
           {children}
         </main>
         <SiteFooter locale={raw} />
+        <CursorAccent />
       </body>
     </html>
   );

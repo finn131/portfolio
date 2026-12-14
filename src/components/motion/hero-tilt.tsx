@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 
-// Tilt is the only piece of the hero that needs the client: it listens to the pointer and writes
-// --tilt-x/--tilt-y on the root element. Everything else in the hero (the name, tagline, CTAs,
-// gradient, glow) is static markup, so it stays a server component and never enters the
+// Tilt and the hero glow follow are the only pieces of the hero that need the client: both read
+// the pointer and write CSS custom properties. Everything else in the hero (the name, tagline,
+// CTAs, gradient, glow markup) is static, so it stays a server component and never enters the
 // hydration tree. This island renders nothing.
 export function HeroTilt() {
   useEffect(() => {
@@ -25,6 +25,11 @@ export function HeroTilt() {
         const y = (e.clientY / window.innerHeight) * 2 - 1;
         root.style.setProperty("--tilt-x", `${y * 2}deg`);
         root.style.setProperty("--tilt-y", `${x * -2}deg`);
+        // The glow drifts a few pixels toward the pointer. Kept in a separate variable pair from
+        // the tilt because the glow's transform is already owned by its breathing keyframes;
+        // CSS `translate` is a distinct property, so the two never fight over `transform`.
+        root.style.setProperty("--glow-x", `${x * 18}px`);
+        root.style.setProperty("--glow-y", `${y * 12}px`);
       });
     };
 
