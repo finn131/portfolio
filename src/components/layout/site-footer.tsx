@@ -1,5 +1,4 @@
 import { CopyrightYear } from "@/components/layout/copyright-year";
-import { ContactLinks } from "@/components/sections/contact-links";
 import { sections, sectionLabel } from "@/config/sections";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -30,12 +29,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           {copy.name}
         </p>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-8">
-          <span className="font-display text-lg">{copy.name}</span>
-          <ContactLinks />
-        </div>
-
-        <nav aria-label={copy.footerNav}>
+        <nav aria-label={copy.footerNav} className="border-t border-line pt-8">
           <ul className="flex flex-wrap gap-4">
             {sections.map((id) => (
               <li key={id}>
