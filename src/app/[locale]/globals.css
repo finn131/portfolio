@@ -506,6 +506,37 @@ blockquote cite {
   }
 }
 
+/* Contact pills: the same kinetic vocabulary as a project row, at a smaller scale.
+
+   The label lifts 2px and the icon drifts 2px up-right, on the base token. Colour already
+   changes on hover in the markup; this adds the motion that makes the pill feel like part of the
+   same page rather than the one static control on it. Gated to hover-capable pointers and
+   disabled under reduced motion, exactly like .project-row. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .contact-pill__label,
+  .contact-pill__icon {
+    transition: transform var(--motion-duration-base) var(--motion-ease-out-expo);
+    will-change: transform;
+  }
+
+  .contact-pill:hover .contact-pill__label,
+  .contact-pill:focus-visible .contact-pill__label {
+    transform: translateY(-2px);
+  }
+
+  .contact-pill:hover .contact-pill__icon,
+  .contact-pill:focus-visible .contact-pill__icon {
+    transform: translate(2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-pill__label,
+  .contact-pill__icon {
+    transition: none;
+  }
+}
+
 /* Scroll Cue: visual indicator that scroll is possible.
    No position:relative and no overflow:hidden here. The cue element is positioned by the
    utility on the markup (absolute, anchored to the hero section); declaring relative in this

@@ -15,6 +15,10 @@ function Icon({ id, className }: { id: string; className: string }) {
 
 // Only verified destinations render (PRD 25.2). Unverified entries are omitted rather
 // than shown as dead buttons (PRD 6.2 rule 9).
+//
+// Each pill carries the same kinetic gesture as a project row: the label lifts a little and the
+// arrow icon drifts up-right. It is the same --motion-* vocabulary the rest of the page uses, so
+// the contact block does not read as the one static corner of an otherwise choreographed page.
 export function ContactLinks({ size = "md" }: { size?: "md" | "lg" }) {
   const icon = size === "lg" ? "h-5 w-5" : "h-4 w-4";
 
@@ -26,10 +30,10 @@ export function ContactLinks({ size = "md" }: { size?: "md" | "lg" }) {
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-text-secondary transition-colors hover:border-accent hover:text-accent motion-reduce:transition-none"
+            className="contact-pill group flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-text-secondary no-underline transition-colors hover:border-accent hover:text-accent motion-reduce:transition-none"
           >
-            <Icon id={link.id} className={icon} />
-            {link.label}
+            <Icon id={link.id} className={`contact-pill__icon ${icon}`} />
+            <span className="contact-pill__label">{link.label}</span>
           </a>
         </li>
       ))}
