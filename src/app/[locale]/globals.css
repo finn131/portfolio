@@ -428,6 +428,84 @@ blockquote cite {
   }
 }
 
+/* Chapter rail: the case study's editorial index.
+
+   Hidden below lg (it would cover the prose on a phone) and hidden entirely under reduced motion
+   - not because it animates, but because it is a persistent overlay and the simplest honest
+   fallback for a reader who asked for calm is to leave the page alone.
+
+   The active chapter and the progress bar are driven by data attributes and a custom property
+   written by the ChapterRail island, never by React state: React renders the rail once, the
+   island mutates only its own container, and hydration has nothing to disagree with. */
+.chapter-rail__track {
+  --rail-progress: 0;
+}
+
+/* Progress hairline behind the ticks: fills as the reader moves through the article.
+   Anchored right, because the rail sits in the right gutter. */
+.chapter-rail__track::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 1px;
+  background: var(--color-accent);
+  transform-origin: top center;
+  transform: scaleY(var(--rail-progress, 0));
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* The island marks the active anchor with aria-current="true". That is both the styling hook and
+   the accessible state, so there is no second source of truth to keep in sync. */
+.chapter-rail__item[aria-current="true"] .chapter-rail__tick {
+  width: 2rem;
+  background: var(--color-accent);
+}
+
+.chapter-rail__item[aria-current="true"] .chapter-rail__label {
+  color: var(--color-accent);
+}
+
+/* Inactive chapters show only their number, dimmed. The name is revealed on the active item and
+   on hover/focus, which keeps the rail quiet until it is needed - an always-visible list of four
+   labels beside a long article is a second table of contents competing with the prose.
+   The number stays in the flow (not display:none) so the rail's height does not jump when the
+   active chapter changes; the name is the only part that fades. */
+.chapter-rail__name {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width var(--motion-duration-base) var(--motion-ease-out-expo),
+    opacity var(--motion-duration-base) var(--motion-ease-out-expo);
+}
+
+.chapter-rail__item[aria-current="true"] .chapter-rail__name,
+.chapter-rail__item:hover .chapter-rail__name,
+.chapter-rail__item:focus-visible .chapter-rail__name {
+  max-width: 12rem;
+  opacity: 1;
+}
+
+/* The rail sits close to the section headings at lg; the article's own px-12 padding plus the
+   prose max-width leaves the right gutter free, but the rail still wants breathing room from
+   the heading rule. The nav is vertically centred, so a small right inset is enough. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .chapter-rail {
+    right: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-rail {
+    display: none;
+  }
+}
+
 /* Scroll Cue: visual indicator that scroll is possible.
    No position:relative and no overflow:hidden here. The cue element is positioned by the
    utility on the markup (absolute, anchored to the hero section); declaring relative in this

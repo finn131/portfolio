@@ -13,6 +13,7 @@ import { t, type Locale } from "@/lib/i18n";
 import type { RepoMetadata } from "@/lib/github";
 import { readL10nWithFallback } from "@/types/content";
 import { ArrowUpRightIcon } from "@/components/ui/icons";
+import { ChapterRail } from "@/components/projects/chapter-rail";
 
 type Props = {
   project: Project;
@@ -65,7 +66,12 @@ function SectionBlock({
       id={id}
       className="section-reveal scroll-mt-24 border-t border-line px-6 py-16 sm:px-12 sm:py-20"
     >
-      <div>
+      {/* The header block is capped to the prose measure, not the viewport. A hairline that runs
+          the full 1440px width while the chapter text stops at 65ch reads as a page divider
+          rather than a rule under this chapter - and it crossed the chapter rail sitting in the
+          right gutter. Capping the header to the same measure as the body keeps the rule attached
+          to the text it introduces, which is also what leaves the rail its own clear space. */}
+      <div className="max-w-3xl">
         <span
           className="section-counter block font-mono text-xs tracking-[0.2em] text-accent"
           aria-hidden="true"
@@ -180,6 +186,24 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
 
   return (
     <>
+      {/* Rail labels come from the same copy map the chapters use, and the ids are the same
+          anchors the sections render, so the index cannot drift from the page. */}
+      <ChapterRail
+        chapters={chapters.map((c) => ({
+          id: c.id,
+          index: c.index,
+          label:
+            c.id === "overview"
+              ? copy.sections.overview
+              : c.id === "techstack"
+                ? copy.sections.techstack
+                : c.id === "links"
+                  ? copy.sections.links
+                  : c.id === "next-project"
+                    ? copy.cta.nextProject
+                    : copy.sections[c.id],
+        }))}
+      />
       <section className="scroll-mt-24 px-6 pt-32 pb-20 sm:px-12 sm:pb-24">
         <div className="flex flex-wrap gap-2" data-reveal>
           {metadata?.language ? <Tag>{metadata.language}</Tag> : null}
