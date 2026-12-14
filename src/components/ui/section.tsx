@@ -20,7 +20,9 @@ export function Section({ id, title, index, intro, children, className }: Props)
       {/* every section owns one visible h2, the page has one h1.
           The header reuses the same --section-entry view timeline the case studies use, so the
           homepage arrives with the same editorial rhythm instead of appearing as static blocks.
-          The body carries data-reveal (see globals.css) and settles after the header rules. */}
+          Body reveal targets are per child (project rows carry their own data-reveal), not one
+          wrapper around everything: a single wrapper as tall as the section reveals the whole
+          list as one block, which defeats the stagger. */}
       <header className="mb-10 flex max-w-3xl flex-col gap-3">
         {index ? (
           <span className="section-counter font-mono text-xs tracking-widest text-accent uppercase">

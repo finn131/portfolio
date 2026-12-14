@@ -23,7 +23,7 @@ export function ContactLinks({ size = "md" }: { size?: "md" | "lg" }) {
   const icon = size === "lg" ? "h-5 w-5" : "h-4 w-4";
 
   return (
-    <ul className="flex flex-wrap items-center gap-3">
+    <ul className="flex flex-wrap items-center gap-3" data-reveal>
       {visibleContactLinks().map((link) => (
         <li key={link.id}>
           <a
