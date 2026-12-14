@@ -49,7 +49,10 @@ export function HeroSection({ locale }: { locale: Locale }) {
           </p>
         </div>
 
-        <div className="motion-rise motion-rise-no-delay mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-12">
+        <div
+          data-hero-cta
+          className="motion-rise motion-rise-no-delay mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-12"
+        >
           <Button href="#projects" variant="primary">
             {copy.cta.explorePortfolio}
           </Button>

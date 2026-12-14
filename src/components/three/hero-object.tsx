@@ -39,22 +39,112 @@ const BASE_X = 0.55;
 const BASE_Y = -1.66;
 const OBJECT_SCALE = 0.30;
 
+// Scroll-out beat.
+//
+// The old version only receded the group by 0.25 units and turned it a little, which is a drift,
+// not a beat - nothing about the scene changed in a way a visitor would remember. This is the
+// disperse recipe instead: as the hero leaves, the cage expands and fades, the node cloud spreads
+// wider than the cage, and the core flares once before dying out. The system lets go of its core.
+//
+// Every value is a multiplier applied in useFrame to the authored base, so the resting frame is
+// byte-identical to what shipped before; nothing moves until the visitor scrolls.
+const SHELL_SCALE_MAX = 1.38;
+const SHELL_OPACITY_BASE = 0.15;
+const NODE_SCALE_MAX = 1.95;
+const NODE_OPACITY_BASE = 0.55;
+const CORE_OPACITY_BASE = 0.85;
+// The core flares in the first third of the scroll-out, then fades. A single hump, not a fade:
+// the flare is the punctum, and it only reads if it peaks before the object dissolves.
+const FLARE_PEAK = 0.32;
+
 function HeroObject() {
   const group = useRef<THREE.Group>(null);
+  const shell = useRef<THREE.Mesh>(null);
   const glow = useRef<THREE.Sprite>(null);
   const hotspot = useRef<THREE.Mesh>(null);
   const nodes = useRef<THREE.Points>(null);
   // Scroll progress lives in a ref: the listener writes, useFrame reads. Reading
   // documentElement.scrollTop inside the frame loop would force a layout flush on every
   // rendered frame, which is the one cost this choreography cannot afford.
+  //
+  // Two values, on purpose. `scroll` is the raw 0..1 position; `eased` is the damped version the
+  // scene actually renders from. Driving the beat straight from the raw scroll makes every wheel
+  // tick land 1:1 and the dissolve reads as mechanical; the damped value lets the object lag the
+  // page by a beat, which is what makes it feel like it has mass.
   const scroll = useRef(0);
+  const eased = useRef(0);
+  // Vertical anchor for the object, expressed as a fraction of the viewport height and updated
+  // from the DOM once per resize. A fixed world offset cannot work here: at fov 35 and a fixed
+  // camera distance the visible world height is constant (~4.4 units) regardless of the viewport,
+  // so a laptop at 700px tall shows the same world slice in fewer pixels - the object lands on the
+  // CTA row and clips off the bottom. Reading the CTA's real position and mapping it into world
+  // units is the only version that holds at every height.
+  const anchorY = useRef(BASE_Y);
+  // Object scale also adapts. Below ~800px viewport height the band under the CTA row is
+  // physically smaller than the object: at 700px there are 141px of space and the object needs
+  // 162px, so no offset can make it fit - it has to shrink. Measured against the real gap rather
+  // than a media query, so it holds for any height including resized windows.
+  const objectScale = useRef(OBJECT_SCALE);
+  const scaleApplied = useRef(false);
 
   useEffect(() => {
     let frame = 0;
     const read = () => {
       frame = 0;
-      scroll.current = THREE.MathUtils.clamp(window.scrollY / window.innerHeight, 0, 1);
+      // Divided by 0.7 viewport, not 1.0. The canvas loop pauses once the hero is ~100px out of
+      // view, and at scrollY = innerHeight the hero is already gone: a beat that finishes exactly
+      // as the object leaves the screen is a beat nobody sees. Finishing at 70% of a viewport
+      // means the dissolve completes while the object is still on screen, and the last 30% is the
+      // empty hero scrolling away.
+      scroll.current = THREE.MathUtils.clamp(
+        window.scrollY / (window.innerHeight * 0.7),
+        0,
+        1,
+      );
     };
+
+    // Anchor the object just below the CTA row, in world units. The camera looks down -Z at a
+    // fixed distance, so world Y maps linearly to screen Y; converting the CTA's bottom edge
+    // through that mapping keeps the object in the empty band under the buttons at any viewport
+    // height. Half of VISIBLE_HALF is the top of the frame, so:
+    //   worldY = VISIBLE_HALF - (pxFromTop / viewportHeight) * VISIBLE_HEIGHT
+    // then subtract the object's own half-extent to sit below the row rather than on it.
+    const VISIBLE_HALF = 2.2; // 2 * 7 * tan(17.5deg) / 2 at camera z=7, fov 35
+    const measure = () => {
+      const cta = document.querySelector<HTMLElement>("[data-hero-cta]");
+      const vh = window.innerHeight;
+      if (!cta || vh === 0) return;
+      const bottom = cta.getBoundingClientRect().bottom;
+
+      // Pixels available between the CTA row and the bottom of the hero, minus a small margin.
+      const freePx = Math.max(0, vh - bottom - 16);
+      // Convert to world units: the frame spans VISIBLE_HALF * 2 world units over `vh` pixels.
+      const freeWorld = (freePx / vh) * VISIBLE_HALF * 2;
+
+      // The node cloud is the widest element: radius 1.7 * scale, and the object must sit wholly
+      // inside the free band, so scale <= freeWorld / (2 * 1.7) minus margin. Never grow past the
+      // authored scale - on a tall viewport the original composition stands.
+      const maxScale = freeWorld / (2 * 1.7 + 0.2);
+      objectScale.current = Math.min(OBJECT_SCALE, Math.max(0.14, maxScale));
+
+      // Anchor: the bottom of the CTA row, mapped into world units, then down by the object's
+      // own half-extent so it sits *below* the row instead of on it.
+      const t = THREE.MathUtils.clamp(bottom / vh, 0, 1);
+      const worldY = VISIBLE_HALF - t * VISIBLE_HALF * 2;
+      const halfExtent = 1.7 * objectScale.current;
+      const minY = -VISIBLE_HALF + halfExtent + 0.04;
+      anchorY.current = Math.max(minY, worldY - halfExtent - 0.1);
+    };
+
+    let resizeFrame = 0;
+    const onResize = () => {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        measure();
+      });
+    };
+
     const onScroll = () => {
       // Coalesced to one write per animation frame, passive, no React state: a scroll must
       // never re-render the hero island.
@@ -62,10 +152,22 @@ function HeroObject() {
       frame = requestAnimationFrame(read);
     };
     read();
+    // measure() forces a synchronous layout (getBoundingClientRect) and is the one thing in this
+    // effect that can land inside the hydration frame. Deferring it by a frame keeps that read out
+    // of the LCP/TBT window; until it runs, the object uses the authored BASE_Y, which is exactly
+    // the pre-existing composition. A resize still re-measures immediately after that.
+    let measureFrame = requestAnimationFrame(() => {
+      measureFrame = 0;
+      measure();
+    });
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizeFrame);
+      if (measureFrame) cancelAnimationFrame(measureFrame);
     };
   }, []);
 
@@ -154,13 +256,16 @@ function HeroObject() {
   useFrame((state, delta) => {
     if (!group.current) return;
     const t = state.clock.elapsedTime;
-    const s = scroll.current;
+    // Damped scroll, frame-rate independent. 4.5 is the damping constant: high enough to keep up
+    // with a fast flick, low enough that the dissolve trails the page by roughly a frame or two.
+    eased.current = THREE.MathUtils.damp(eased.current, scroll.current, 4.5, delta);
+    const s = eased.current;
 
     // Pointer parallax is rotation plus a small translation: rotation alone is a turntable,
     // the offset is what makes the object sit in a volume. Both damped, both cheap.
     group.current.rotation.y = THREE.MathUtils.damp(
       group.current.rotation.y,
-      state.pointer.x * (Math.PI / 8) + s * 0.3,
+      state.pointer.x * (Math.PI / 8) + s * 0.85,
       2.5,
       delta,
     );
@@ -178,15 +283,27 @@ function HeroObject() {
     );
     group.current.position.y = THREE.MathUtils.damp(
       group.current.position.y,
-      BASE_Y - state.pointer.y * 0.06,
+      anchorY.current - state.pointer.y * 0.06,
       2.5,
       delta,
     );
-    // Scroll settle: the object recedes and turns a touch further as the hero leaves, so the
-    // scene has its own depth motion against the page rather than moving 1:1 with it.
+    // Adaptive scale. Snapped, not damped, on the first frame: the group is authored at
+    // OBJECT_SCALE, and easing from that baseline toward a much smaller measured value took long
+    // enough that the render loop paused (hero off-screen or idle) before it landed - which is
+    // exactly how the object stayed oversized on a 700px-tall viewport. After the first frame a
+    // gentle damp handles resizes, where a snap would be visible.
+    if (!scaleApplied.current) {
+      group.current.scale.setScalar(objectScale.current);
+      scaleApplied.current = true;
+    } else {
+      const s1 = THREE.MathUtils.damp(group.current.scale.x, objectScale.current, 3, delta);
+      group.current.scale.setScalar(s1);
+    }
+    // Scroll settle: the object recedes as the hero leaves, so the scene has its own depth
+    // motion against the page rather than moving 1:1 with it.
     group.current.position.z = THREE.MathUtils.damp(
       group.current.position.z,
-      -s * 0.25,
+      -s * 0.9,
       2.5,
       delta,
     );
@@ -195,15 +312,40 @@ function HeroObject() {
     // the drift is identical at 30 and 144 Hz.
     if (nodes.current) nodes.current.rotation.y = -t * NODE_SPIN;
 
+    // ---- the disperse beat -------------------------------------------------------------------
+    // One progress value drives four things, in this order of visibility: cage expands and
+    // thins, nodes spread wider than the cage, core flares then dies. Written as multipliers on
+    // the authored bases, so s = 0 renders exactly the resting composition.
+    if (shell.current) {
+      const scale = 1 + (SHELL_SCALE_MAX - 1) * s;
+      shell.current.scale.setScalar(scale);
+      (shell.current.material as THREE.MeshBasicMaterial).opacity =
+        SHELL_OPACITY_BASE * (1 - s * 0.92);
+    }
+
+    if (nodes.current) {
+      const scale = 1 + (NODE_SCALE_MAX - 1) * s;
+      nodes.current.scale.setScalar(scale);
+      (nodes.current.material as THREE.PointsMaterial).opacity = NODE_OPACITY_BASE * (1 - s);
+    }
+
     if (glow.current && hotspot.current) {
       // 0..1 breath from elapsed time: frame-rate independent, and it pauses with the loop
       // because it is derived from the clock rather than accumulated per frame.
       const breath = 0.5 + 0.5 * Math.sin(t * BREATH_SPEED);
+
+      // Single hump peaking at FLARE_PEAK, then to zero. Triangle, not sine: a sine hump would
+      // still be bright at s = 1, and the core has to be gone by the time the hero is.
+      const flare = s < FLARE_PEAK ? s / FLARE_PEAK : 1 - (s - FLARE_PEAK) / (1 - FLARE_PEAK);
+      const coreAlpha = Math.max(0, CORE_OPACITY_BASE * (1 - s) + flare * 0.55);
+
       // Opacity and a few percent of scale are the only knobs: the glow is additive light, so
       // brightness is its alpha, not an emissive intensity.
-      (glow.current.material as THREE.SpriteMaterial).opacity = 0.55 + breath * 0.35;
-      glow.current.scale.setScalar(1 + breath * 0.08);
-      hotspot.current.scale.setScalar(1 + breath * 0.25);
+      (glow.current.material as THREE.SpriteMaterial).opacity =
+        (0.55 + breath * 0.35) * (1 - s) + flare * 0.5;
+      glow.current.scale.setScalar((1 + breath * 0.08) * (1 + flare * 0.35));
+      hotspot.current.scale.setScalar(1 + breath * 0.25 + flare * 0.6);
+      (hotspot.current.material as THREE.MeshBasicMaterial).opacity = coreAlpha;
     }
   });
 
@@ -212,10 +354,9 @@ function HeroObject() {
       <group
         ref={group}
         position={[BASE_X, BASE_Y, 0]}
-        scale={OBJECT_SCALE}
         rotation={[0.18, -0.28, 0]}
       >
-        <mesh geometry={geometry.shell} material={materials.shell} />
+        <mesh ref={shell} geometry={geometry.shell} material={materials.shell} />
         <sprite ref={glow} material={materials.glow} scale={[1.5, 1.5, 1]} />
         <mesh ref={hotspot} geometry={geometry.hotspot} material={materials.hotspot} />
         <points ref={nodes} geometry={geometry.nodes} material={materials.nodes} />
