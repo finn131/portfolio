@@ -20,7 +20,7 @@ export function HeroCanvasMount() {
   const canvas = useHeroCanvas(wrapper);
 
   return (
-    <div ref={wrapper} className="absolute inset-0 -z-10">
+    <div ref={wrapper} className="hero-canvas absolute inset-0 -z-10">
       {canvas ? <HeroCanvas loop={canvas.loop} onError={canvas.onError} /> : null}
     </div>
   );

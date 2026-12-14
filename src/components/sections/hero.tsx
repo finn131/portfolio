@@ -28,8 +28,10 @@ export function HeroSection({ locale }: { locale: Locale }) {
       className="relative flex min-h-[100svh] scroll-mt-24 flex-col justify-center overflow-hidden px-6 pt-28 pb-16 sm:px-12 sm:pt-32 sm:pb-24"
     >
       {/* The gradient is the base layer, so the hero has depth before, during, and without
-          WebGL. */}
+          WebGL. The glow sits on top of it and under the canvas: a single breathing radial
+          wash that gives the object a source in the dark. Decorative only, never a hit target. */}
       <StaticHeroBackdrop />
+      <div aria-hidden="true" className="hero-glow -z-10" />
       <HeroCanvasMount />
 
       <div
@@ -56,13 +58,16 @@ export function HeroSection({ locale }: { locale: Locale }) {
           </Button>
         </div>
 
-        {/* Scroll cue: CSS-only pulse, disabled under prefers-reduced-motion */}
-        <div
-          className="scroll-cue absolute bottom-0 left-1/2 -translate-x-1/2 pt-8"
-          aria-hidden="true"
-        >
-          <span className="sr-only">Scroll down</span>
-        </div>
+      </div>
+
+      {/* Scroll cue: anchored to the section, not the text block, so it sits on the hero's
+          bottom edge instead of hanging off the CTA row. CSS-only pulse, and the pulse is
+          removed under prefers-reduced-motion. */}
+      <div
+        className="scroll-cue absolute bottom-6 left-1/2 h-8 w-px -translate-x-1/2"
+        aria-hidden="true"
+      >
+        <span className="sr-only">Scroll down</span>
       </div>
     </section>
   );
