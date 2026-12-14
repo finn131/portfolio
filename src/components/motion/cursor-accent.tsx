@@ -33,18 +33,35 @@ export function CursorAccent() {
     let currentX = targetX;
     let currentY = targetY;
     let visible = false;
+    let lastTime = 0;
 
-    const render = () => {
+    // Same reasoning as the hero tilt: exponential decay against elapsed time, not a fixed
+    // per-frame factor, so the trailing feel is identical at 30 Hz and 144 Hz.
+    const FOLLOW_TAU = 0.07;
+
+    const render = (now: number) => {
       frame = 0;
+      const dt = lastTime ? Math.min(0.1, (now - lastTime) / 1000) : 1 / 60;
+      lastTime = now;
+
       // Damped follow: the ring trails the pointer instead of pinning to it, which is what makes
       // it read as a soft accent rather than a second cursor competing with the native one.
-      currentX += (targetX - currentX) * 0.18;
-      currentY += (targetY - currentY) * 0.18;
+      const k = 1 - Math.exp(-dt / FOLLOW_TAU);
+      currentX += (targetX - currentX) * k;
+      currentY += (targetY - currentY) * k;
       el.style.setProperty("--cursor-x", `${currentX}px`);
       el.style.setProperty("--cursor-y", `${currentY}px`);
 
       const settled = Math.abs(targetX - currentX) < 0.5 && Math.abs(targetY - currentY) < 0.5;
-      if (!settled) frame = requestAnimationFrame(render);
+      if (settled) {
+        currentX = targetX;
+        currentY = targetY;
+        lastTime = 0;
+        el.style.setProperty("--cursor-x", `${currentX}px`);
+        el.style.setProperty("--cursor-y", `${currentY}px`);
+      } else {
+        frame = requestAnimationFrame(render);
+      }
     };
 
     const schedule = () => {

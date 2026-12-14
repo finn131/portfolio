@@ -31,11 +31,14 @@ export function HeroSection({ locale }: { locale: Locale }) {
       <HeroTilt />
       <HeroCanvasMount />
 
-      <div
-        data-tilt
-        className="relative z-10 mx-auto w-full max-w-5xl text-center"
-      >
-        <h1 className="font-display text-[clamp(2.5rem,9vw,7.5rem)] leading-[0.95] font-bold tracking-tight text-balance">
+      <div className="relative z-10 mx-auto w-full max-w-5xl text-center">
+        {/* Tilt lives on the display type alone, not on the block that holds the CTAs. Rotating
+            an interactive target under the pointer makes the button drift away from the cursor
+            that is trying to click it. The name is decorative display type, so it can move. */}
+        <h1
+          data-tilt
+          className="font-display text-[clamp(2.5rem,9vw,7.5rem)] leading-[0.95] font-bold tracking-tight text-balance"
+        >
           {copy.name}
         </h1>
 

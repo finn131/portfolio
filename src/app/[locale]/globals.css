@@ -529,14 +529,23 @@ blockquote cite {
   50% { opacity: 0.6; transform: translateY(4px); }
 }
 
-/* 3D tilt: --tilt-x/--tilt-y are written on document.documentElement by useTilt */
+/* 3D tilt. --tilt-x/--tilt-y are written on document.documentElement by the HeroTilt island.
+
+   The transform is NOT gated behind :hover. It used to be, which meant crossing the edge of the
+   name switched the whole transform on and off and the type snapped flat at the boundary. The
+   island now drives the angle continuously from the pointer's position inside the hero and eases
+   back to zero on pointerleave, so the transform can simply always be applied.
+
+   No transition on transform: the island already damps the values per frame. A CSS transition on
+   top of that restarts on every pointer frame and turns the damping into visible lag. */
 [data-tilt] {
   transform-style: preserve-3d;
-  transition: transform 0.3s var(--motion-ease-out-expo);
+  transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  [data-tilt]:hover {
-    transform: perspective(1000px) rotateX(var(--tilt-x, 2deg)) rotateY(var(--tilt-y, -2deg));
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tilt] {
+    transform: none;
   }
 }
 
@@ -560,8 +569,7 @@ blockquote cite {
     opacity: 1;
     transform: none;
   }
-  .motion-lift,
-  [data-tilt] {
+  .motion-lift {
     transition: none;
   }
   /* P3: the hero glow keeps its static gradient and loses only its pulse; the scroll drift is
