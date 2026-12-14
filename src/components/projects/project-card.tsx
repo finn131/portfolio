@@ -1,9 +1,10 @@
+import Link from "next/link";
+import { ArrowUpRightIcon } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/card";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { t, type Locale } from "@/lib/i18n";
 import type { Project } from "@/content/projects";
 import type { RepoMetadata } from "@/lib/github";
-import { ArrowUpRightIcon } from "@/components/ui/icons";
 
 type Props = {
   project: Project;
@@ -48,13 +49,18 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
         </div>
 
         <h3 className="project-row__title mt-5 font-display text-3xl leading-[1.08] tracking-tight sm:text-5xl">
-          <a
+          {/* Link, not a bare <a>. The whole portfolio's primary navigation is "project -> case
+              study", and with a plain anchor that was a full document reload: the header, fonts
+              and JS were re-fetched and re-hydrated on every click. next/link keeps it a client
+              transition, which is both the faster path and the only way a page transition can
+              ever run (a full reload has no continuity to animate). */}
+          <Link
             href={caseStudyHref}
             className="project-row__title-link no-underline"
           >
             {project.name}
             <span aria-hidden="true" className="absolute inset-0 z-10" />
-          </a>
+          </Link>
         </h3>
 
         {description ? <p className="mt-4 max-w-prose text-text-secondary">{description}</p> : null}

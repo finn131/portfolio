@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { CursorAccent } from "@/components/motion/cursor-accent";
+import { PageTransition } from "@/components/motion/page-transition";
 import { isLocale, siteUrl, t } from "@/lib/i18n";
 import "./globals.css";
 
@@ -76,6 +77,7 @@ export default async function LocaleLayout({
         </main>
         <SiteFooter locale={raw} />
         <CursorAccent />
+        <PageTransition />
       </body>
     </html>
   );
