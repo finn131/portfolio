@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, invalidate } from "@react-three/fiber";
 import * as THREE from "three";
 
 // Hero object: graphite shell, cyan core, silver node network (PRD 5.1 / 10.1).
@@ -80,12 +80,18 @@ function HeroObject() {
   // CTA row and clips off the bottom. Reading the CTA's real position and mapping it into world
   // units is the only version that holds at every height.
   const anchorY = useRef(BASE_Y);
-  // Object scale also adapts. Below ~800px viewport height the band under the CTA row is
-  // physically smaller than the object: at 700px there are 141px of space and the object needs
-  // 162px, so no offset can make it fit - it has to shrink. Measured against the real gap rather
-  // than a media query, so it holds for any height including resized windows.
+  // Horizontal anchor, measured from the name's centre. Kept as a ref for the same reason as
+  // anchorY: the measurement writes it, useFrame reads it, and no React state is involved.
+  const anchorX = useRef(BASE_X);
+  // Object scale also adapts. The cloud is sized from the name's measured width so the object
+  // reads as "the size of the name" at every viewport, rather than a constant world size that is
+  // oversized on a phone and tiny on a wide monitor.
   const objectScale = useRef(OBJECT_SCALE);
   const scaleApplied = useRef(false);
+  // The first measurement moves the object from its authored fallback position to the measured
+  // one. Damping that transition would need dozens of frames, and the loop can go idle before it
+  // lands - so the first placement snaps. Later resizes ease.
+  const placed = useRef(false);
 
   useEffect(() => {
     let frame = 0;
@@ -109,31 +115,49 @@ function HeroObject() {
     // height. Half of VISIBLE_HALF is the top of the frame, so:
     //   worldY = VISIBLE_HALF - (pxFromTop / viewportHeight) * VISIBLE_HEIGHT
     // then subtract the object's own half-extent to sit below the row rather than on it.
+    // Anchor the object behind the NAME, centred on it, and size it from the name's own width.
+    //
+    // The earlier version parked it in the empty band under the CTA row. That fixed a readability
+    // problem at the time - the shell was a solid translucent mass and covered the type - but it
+    // also removed the object from the composition: it read as a diagram under the buttons rather
+    // than as presence behind the name. Now that the shell is a thin wireframe, it can sit behind
+    // the type without competing with it, which is the actual reference behaviour.
+    //
+    // Both axes are derived from measured DOM, not fixed world offsets, so it holds at any
+    // viewport: the name's centre maps into world space, and the cloud's diameter is matched to
+    // the name's width so the object always reads as "the size of the name" rather than a
+    // constant that is too big on a phone and too small on a monitor.
     const VISIBLE_HALF = 2.2; // 2 * 7 * tan(17.5deg) / 2 at camera z=7, fov 35
     const measure = () => {
-      const cta = document.querySelector<HTMLElement>("[data-hero-cta]");
+      const name = document.querySelector<HTMLElement>("[data-hero-name]");
       const vh = window.innerHeight;
-      if (!cta || vh === 0) return;
-      const bottom = cta.getBoundingClientRect().bottom;
+      const vw = window.innerWidth;
+      if (!name || vh === 0 || vw === 0) return;
 
-      // Pixels available between the CTA row and the bottom of the hero, minus a small margin.
-      const freePx = Math.max(0, vh - bottom - 16);
-      // Convert to world units: the frame spans VISIBLE_HALF * 2 world units over `vh` pixels.
-      const freeWorld = (freePx / vh) * VISIBLE_HALF * 2;
+      const r = name.getBoundingClientRect();
+      const aspect = vw / vh;
+      const visibleWidth = VISIBLE_HALF * 2 * aspect;
 
-      // The node cloud is the widest element: radius 1.7 * scale, and the object must sit wholly
-      // inside the free band, so scale <= freeWorld / (2 * 1.7) minus margin. Never grow past the
-      // authored scale - on a tall viewport the original composition stands.
-      const maxScale = freeWorld / (2 * 1.7 + 0.2);
-      objectScale.current = Math.min(OBJECT_SCALE, Math.max(0.14, maxScale));
+      // Centre of the name, in normalised 0..1 screen space, then into world units.
+      const cx = (r.left + r.width / 2) / vw;
+      const cy = (r.top + r.height / 2) / vh;
+      anchorX.current = -visibleWidth / 2 + cx * visibleWidth;
+      anchorY.current = VISIBLE_HALF - cy * VISIBLE_HALF * 2;
 
-      // Anchor: the bottom of the CTA row, mapped into world units, then down by the object's
-      // own half-extent so it sits *below* the row instead of on it.
-      const t = THREE.MathUtils.clamp(bottom / vh, 0, 1);
-      const worldY = VISIBLE_HALF - t * VISIBLE_HALF * 2;
-      const halfExtent = 1.7 * objectScale.current;
-      const minY = -VISIBLE_HALF + halfExtent + 0.04;
-      anchorY.current = Math.max(minY, worldY - halfExtent - 0.1);
+      // Cloud diameter (2 * 1.7 * scale) matched to ~88% of the name width: the cage should read as
+      // a form the type sits *inside*, so its edges clear the last glyph rather than crossing it.
+      // The core is dimmed separately (see useFrame) because a bright emitter behind white type
+      // destroys the letterforms even when the cage is thin.
+      const nameWidthWorld = (r.width / vw) * visibleWidth;
+      const target = (nameWidthWorld * 0.88) / (2 * 1.7);
+      objectScale.current = Math.max(0.14, Math.min(2.2, target));
+
+      // Force one frame. Without this the measurement lands after the render loop has already
+      // gone idle (frameloop="demand" while off-screen, and "always" only keeps painting while
+      // the hero is visible), so the new anchor was written but never drawn: the object stayed at
+      // its authored position until the visitor happened to move the pointer or scroll. invalidate()
+      // is R3F's own "render one frame now" signal, so it costs exactly one frame.
+      invalidate();
     };
 
     let resizeFrame = 0;
@@ -156,10 +180,22 @@ function HeroObject() {
     // effect that can land inside the hydration frame. Deferring it by a frame keeps that read out
     // of the LCP/TBT window; until it runs, the object uses the authored BASE_Y, which is exactly
     // the pre-existing composition. A resize still re-measures immediately after that.
-    let measureFrame = requestAnimationFrame(() => {
+    // The canvas island hydrates before the hero's server-rendered markup is guaranteed to be
+    // queryable, so a single deferred measure() can run against a document that does not have the
+    // name yet - which is exactly what happened: anchorY stayed at its authored default forever.
+    // Retry a bounded number of frames until the element exists, then stop.
+    let attempts = 0;
+    const measureWhenReady = () => {
       measureFrame = 0;
-      measure();
-    });
+      if (document.querySelector("[data-hero-name]")) {
+        measure();
+        return;
+      }
+      if (++attempts < 60) {
+        measureFrame = requestAnimationFrame(measureWhenReady);
+      }
+    };
+    let measureFrame = requestAnimationFrame(measureWhenReady);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     return () => {
@@ -275,18 +311,26 @@ function HeroObject() {
       2.5,
       delta,
     );
-    group.current.position.x = THREE.MathUtils.damp(
-      group.current.position.x,
-      BASE_X + state.pointer.x * 0.06,
-      2.5,
-      delta,
-    );
-    group.current.position.y = THREE.MathUtils.damp(
-      group.current.position.y,
-      anchorY.current - state.pointer.y * 0.06,
-      2.5,
-      delta,
-    );
+    if (placed.current) {
+      group.current.position.x = THREE.MathUtils.damp(
+        group.current.position.x,
+        anchorX.current + state.pointer.x * 0.06,
+        2.5,
+        delta,
+      );
+    }
+    if (!placed.current) {
+      group.current.position.x = anchorX.current;
+      group.current.position.y = anchorY.current;
+      placed.current = true;
+    } else {
+      group.current.position.y = THREE.MathUtils.damp(
+        group.current.position.y,
+        anchorY.current - state.pointer.y * 0.06,
+        2.5,
+        delta,
+      );
+    }
     // Adaptive scale. Snapped, not damped, on the first frame: the group is authored at
     // OBJECT_SCALE, and easing from that baseline toward a much smaller measured value took long
     // enough that the render loop paused (hero off-screen or idle) before it landed - which is
@@ -341,11 +385,17 @@ function HeroObject() {
 
       // Opacity and a few percent of scale are the only knobs: the glow is additive light, so
       // brightness is its alpha, not an emissive intensity.
+      //
+      // The core sits directly behind the name now, and a bright emitter behind white glyphs eats
+      // their edges - the additive blend lifts the pixels around the letterforms until the type
+      // reads as damaged. So the resting brightness is roughly a third of what it was when the
+      // object lived in empty space below the CTAs. It is still the light source for the scene; it
+      // is just no longer competing with the one thing on the page that must stay legible.
       (glow.current.material as THREE.SpriteMaterial).opacity =
-        (0.55 + breath * 0.35) * (1 - s) + flare * 0.5;
+        (0.2 + breath * 0.14) * (1 - s) + flare * 0.5;
       glow.current.scale.setScalar((1 + breath * 0.08) * (1 + flare * 0.35));
       hotspot.current.scale.setScalar(1 + breath * 0.25 + flare * 0.6);
-      (hotspot.current.material as THREE.MeshBasicMaterial).opacity = coreAlpha;
+      (hotspot.current.material as THREE.MeshBasicMaterial).opacity = coreAlpha * 0.45;
     }
   });
 

@@ -37,6 +37,7 @@ export function HeroSection({ locale }: { locale: Locale }) {
             that is trying to click it. The name is decorative display type, so it can move. */}
         <h1
           data-tilt
+          data-hero-name
           className="font-display text-[clamp(2.5rem,9vw,7.5rem)] leading-[0.95] font-bold tracking-tight text-balance"
         >
           {copy.name}
