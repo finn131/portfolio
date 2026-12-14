@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Card, Tag } from "@/components/ui/card";
@@ -13,6 +12,7 @@ import { narrativeFor, type NarrativeSection } from "@/content/projects/narrativ
 import { t, type Locale } from "@/lib/i18n";
 import type { RepoMetadata } from "@/lib/github";
 import { readL10nWithFallback } from "@/types/content";
+import { ArrowUpRightIcon } from "@/components/ui/icons";
 
 type Props = {
   project: Project;
@@ -198,7 +198,7 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
             target="_blank"
             rel="noopener noreferrer"
           >
-            GitHub <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            GitHub <ArrowUpRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
@@ -207,7 +207,7 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
               target="_blank"
               rel="noopener noreferrer"
             >
-              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              {copy.cta.liveDemo} <ArrowUpRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : null}
         </div>
@@ -250,7 +250,7 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
             target="_blank"
             rel="noopener noreferrer"
           >
-            github.com <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            github.com <ArrowUpRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
@@ -259,7 +259,7 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
               target="_blank"
               rel="noopener noreferrer"
             >
-              {copy.cta.liveDemo} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              {copy.cta.liveDemo} <ArrowUpRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : null}
         </div>

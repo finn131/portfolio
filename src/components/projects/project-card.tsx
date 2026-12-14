@@ -1,9 +1,9 @@
-import { ArrowUpRight } from "lucide-react";
 import { Tag } from "@/components/ui/card";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { t, type Locale } from "@/lib/i18n";
 import type { Project } from "@/content/projects";
 import type { RepoMetadata } from "@/lib/github";
+import { ArrowUpRightIcon } from "@/components/ui/icons";
 
 type Props = {
   project: Project;
@@ -66,7 +66,7 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
             rel="noopener noreferrer"
             className="relative z-20 font-mono text-xs tracking-widest text-text-muted uppercase transition-colors duration-200 motion-reduce:transition-none hover:text-accent"
           >
-            GitHub <ArrowUpRight className="inline h-3 w-3" aria-hidden="true" />
+            GitHub <ArrowUpRightIcon className="inline h-3 w-3" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
@@ -75,7 +75,7 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
               rel="noopener noreferrer"
               className="relative z-20 font-mono text-xs tracking-widest text-text-muted uppercase transition-colors duration-200 motion-reduce:transition-none hover:text-accent"
             >
-              {copy.cta.liveDemo} <ArrowUpRight className="inline h-3 w-3" aria-hidden="true" />
+              {copy.cta.liveDemo} <ArrowUpRightIcon className="inline h-3 w-3" aria-hidden="true" />
             </a>
           ) : null}
         </div>

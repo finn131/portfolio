@@ -2,15 +2,16 @@
 
 import { useEffect } from "react";
 
-// Pointer tilt: writes the CSS custom properties straight onto document.documentElement instead
-// of React state, so a mousemove never re-renders the hero. One rAF-throttled handler, gated to
-// desktop pointers with motion allowed. The hero keeps its --tilt-x/--tilt-y contract.
-// ponytail: no `enabled` flag returned - nothing consumes it today. Add it back with the first
-// component that needs to know whether tilt is live.
-export function useTilt() {
+// Tilt is the only piece of the hero that needs the client: it listens to the pointer and writes
+// --tilt-x/--tilt-y on the root element. Everything else in the hero (the name, tagline, CTAs,
+// gradient, glow) is static markup, so it stays a server component and never enters the
+// hydration tree. This island renders nothing.
+export function HeroTilt() {
   useEffect(() => {
     if (
-      !window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches
+      !window.matchMedia(
+        "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+      ).matches
     ) {
       return;
     }
@@ -33,4 +34,6 @@ export function useTilt() {
       cancelAnimationFrame(frame);
     };
   }, []);
+
+  return null;
 }

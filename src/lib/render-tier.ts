@@ -44,6 +44,15 @@ export function readDeviceSignals(): DeviceSignals {
     wideViewport: match("(min-width: 768px)"),
   };
 
+  // Cheap signals first, GPU probe last. Creating a WebGL context is the single most expensive
+  // thing in this function - measured at ~95 ms on a 4x-throttled CPU, because the driver has to
+  // spin up a context and (under SwiftShader) a software rasterizer. On a phone viewport, a
+  // coarse pointer, or with reduced motion the tier is already "none" by the pure function below,
+  // so the probe would only build a context to immediately discard it. That cost used to land
+  // inside hydration and inflate mobile TBT for nothing.
+  const candidate = signals.finePointer && signals.wideViewport && !signals.reducedMotion;
+  if (!candidate) return signals;
+
   try {
     const probe = document.createElement("canvas");
     const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
@@ -53,6 +62,9 @@ export function readDeviceSignals(): DeviceSignals {
     signals.hardwareGpu = isHardwareRenderer(
       debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null,
     );
+    // Release the probe context: it exists only to read the renderer string, and leaving it
+    // allocated keeps a GPU context alive against the browser's per-page limit.
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     return signals;
   }

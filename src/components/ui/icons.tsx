@@ -30,4 +30,26 @@ export function LinkedinIcon({ className }: { className?: string }) {
   return <Brand path={paths.linkedin} className={className} />;
 }
 
+// Diagonal arrow. Hand-authored instead of imported from lucide: the homepage imports this
+// icon, and a named import from lucide-react pulls the icon runtime into the client bundle
+// (~6 kB of chunk plus its module graph) for a 20-byte path. This is the only arrow the site
+// uses, so inlining it removes a dependency edge from the critical path entirely.
+export function ArrowUpRightIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M7 17 17 7" />
+      <path d="M7 7h10v10" />
+    </svg>
+  );
+}
+
 export { BookOpenIcon, MailIcon };

@@ -1,26 +1,22 @@
-"use client";
-
-import { useTilt } from "@/hooks/use-tilt";
 import { t, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { HeroTilt } from "@/components/motion/hero-tilt";
 import { HeroCanvasMount } from "@/components/three/hero-canvas-mount";
 
 // Hero shows the name, the tagline, and the two CTAs. The opening statement and the
 // first-person introduction are still draft (roadmap 2.3), so they are absent rather than
 // invented (PRD 5.1, PRD 26 note 1). Supplying verified copy is a content-only commit.
 //
-// The canvas mount is the only client island: it reads its own device tier and renders nothing
-// on the server, so the hero shell stays server-rendered and hydration stays cheap on devices
-// that never see WebGL. Its loop pauses when the hero scrolls out of view (PRD 14.1).
+// This is a SERVER component. It used to be "use client" only because of the tilt listener,
+// which pulled the name, tagline and CTAs into the hydration tree for no benefit. The pointer
+// work now lives in the HeroTilt island, which renders nothing; the canvas mount is its own
+// island. Everything a visitor reads is painted by the server with no hydration cost.
 //
 // This is the editorial hero: one viewport, name as the LCP element, canvas as atmosphere.
 // There is no entrance animation on the name (it is painted in the server HTML with no delay)
 // so that LCP stays on the text.
 export function HeroSection({ locale }: { locale: Locale }) {
   const copy = t(locale);
-
-  // Tilt vars land on document.documentElement; this is the element that consumes them.
-  useTilt();
 
   return (
     <section
@@ -32,6 +28,7 @@ export function HeroSection({ locale }: { locale: Locale }) {
           wash that gives the object a source in the dark. Decorative only, never a hit target. */}
       <StaticHeroBackdrop />
       <div aria-hidden="true" className="hero-glow -z-10" />
+      <HeroTilt />
       <HeroCanvasMount />
 
       <div
@@ -57,7 +54,6 @@ export function HeroSection({ locale }: { locale: Locale }) {
             {copy.cta.contact}
           </Button>
         </div>
-
       </div>
 
       {/* Scroll cue: anchored to the section, not the text block, so it sits on the hero's
