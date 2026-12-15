@@ -506,6 +506,138 @@ blockquote cite {
   }
 }
 
+/* While the cursor preview is live, the hovered row's inline cover steps aside: two copies of the
+   same artwork on screen at once reads as a glitch, not a gesture. The panel is the same artwork
+   at a larger scale, so the row keeps its layout and simply yields the art. Scoped to :hover so
+   only the row under the pointer yields; the others keep their cover. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .project-row:hover .project-row__cover {
+    opacity: 0;
+    transition: opacity var(--motion-duration-base) var(--motion-ease-out-expo);
+  }
+}
+
+/* Cursor-following project preview.
+
+   One fixed panel that trails the pointer while a project row is hovered. All four covers are in
+   the DOM (small inline SVGs, no requests) and data-active selects one, so hover flips an
+   attribute instead of mounting an SVG. pointer-events none and aria-hidden: it can never
+   intercept a click or be announced. Position comes from --preview-x/--preview-y written by the
+   island once per frame. Hidden on touch and under reduced motion; the inline cover stays. */
+.project-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  width: 26rem;
+  pointer-events: none;
+  opacity: 0;
+  translate: var(--preview-x, -999px) var(--preview-y, -999px);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-out-expo);
+  will-change: translate;
+}
+
+.project-preview[data-visible="true"] {
+  opacity: 1;
+}
+
+.project-preview__frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-accent) 22%, var(--color-line));
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow:
+    0 28px 60px -30px rgb(0 0 0 / 0.8),
+    0 0 0 1px color-mix(in oklab, var(--color-accent) 8%, transparent);
+}
+
+.project-preview__art {
+  display: none;
+}
+
+.project-preview[data-active="atlas-homeserver"] [data-preview-slug="atlas-homeserver"] {
+  display: block;
+}
+.project-preview[data-active="heavydesk"] [data-preview-slug="heavydesk"],
+.project-preview[data-active="labkeu-pentest"] [data-preview-slug="labkeu-pentest"],
+.project-preview[data-active="cybercode"] [data-preview-slug="cybercode"] {
+  display: block;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .project-preview {
+    display: none;
+  }
+}
+
+/* Case-study closing plate (next project).
+
+   The whole plate is one link: the next project's artwork at column width with the name and
+   description under it. Hovering lifts the plate border and shifts the artwork a hair, on the
+   same tokens as the project index rows. The art is the same inline SVG, so no request and no
+   layout shift.
+
+   A small parallax on the artwork as the plate enters view: it uses the view timeline the case
+   study sections already own (--section-entry is on the section, not the plate, so this uses a
+   plain view() timeline). Transform-only, gated behind @supports and reduced-motion. */
+.next-project__art {
+  overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .next-project__art svg {
+    transition: transform var(--motion-duration-slow) var(--motion-ease-out-expo);
+    will-change: transform;
+  }
+  .next-project:hover .next-project__art svg,
+  .next-project:focus-visible .next-project__art svg {
+    transform: scale(1.03);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .next-project__art svg {
+      animation: next-art-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 55%;
+    }
+  }
+}
+
+@keyframes next-art-drift {
+  from {
+    transform: scale(1.06) translateY(6px);
+  }
+  to {
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Case-study opening cover plate: same idea at the top of the page. Slight scale-down on entry
+   so the artwork settles rather than appearing. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .case-cover {
+      animation: case-cover-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+@keyframes case-cover-settle {
+  from {
+    transform: scale(0.985);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* Contact pills: the same kinetic vocabulary as a project row, at a smaller scale.
 
    The label lifts 2px and the icon drifts 2px up-right, on the base token. Colour already

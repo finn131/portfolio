@@ -77,7 +77,9 @@ test("verified sections render: overview, tech stack, links, next project", asyn
   }
   await expect(page.locator("#overview p")).not.toBeEmpty();
   // Next project wraps the curated cycle: HeavyDesk -> LabKeu Pentest.
-  await expect(page.locator("#next-project h3 a")).toHaveText("LabKeu Pentest");
+  // The whole closing plate is one link, so the anchor is the plate and the h3 sits inside it.
+  await expect(page.locator("#next-project a")).toContainText("LabKeu Pentest");
+  await expect(page.locator("#next-project a")).toHaveAttribute("href", "/en/projects/labkeu-pentest");
 });
 
 test("Cybercode is presented as a fork with upstream attribution", async ({ page }) => {

@@ -24,7 +24,11 @@ export function ProjectIndexRow({ project, description, metadata, locale, index 
   const caseStudyHref = `/${locale}/projects/${project.slug}`;
 
   return (
-    <div className="project-row relative grid gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center" data-reveal>
+    <div
+      className="project-row relative grid gap-8 py-12 sm:gap-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center"
+      data-reveal
+      data-project-slug={project.slug}
+    >
       {/* Accent sweep line. scaleX rather than the previous width animation: animating width
           reflowed the row on every hover. Token easing, slow duration, no delay: it is the beat
           the rest of the gesture starts from. */}

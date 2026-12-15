@@ -154,13 +154,13 @@ function HeroObject() {
     let frame = 0;
     const read = () => {
       frame = 0;
-      // Divided by 0.7 viewport, not 1.0. The canvas loop pauses once the hero is ~100px out of
-      // view, and at scrollY = innerHeight the hero is already gone: a beat that finishes exactly
-      // as the object leaves the screen is a beat nobody sees. Finishing at 70% of a viewport
-      // means the dissolve completes while the object is still on screen, and the last 30% is the
-      // empty hero scrolling away.
+      // Divided by 0.85 viewport. The beat used to finish at 0.7, which left a dead zone: the
+      // object had dissolved, but the hero still had 30% of its height left to scroll before the
+      // Projects section arrived, so the page went still right after its most kinetic moment.
+      // 0.85 keeps the beat running almost to the end of the hero, so the Projects header starts
+      // arriving while the cage is still fading - the motion hands over instead of stopping.
       scroll.current = THREE.MathUtils.clamp(
-        window.scrollY / (window.innerHeight * 0.7),
+        window.scrollY / (window.innerHeight * 0.85),
         0,
         1,
       );

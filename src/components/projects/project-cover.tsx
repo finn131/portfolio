@@ -295,20 +295,29 @@ const covers: Record<ProjectSlug, typeof AtlasCover> = {
 export function ProjectCover({
   slug,
   className,
+  idPrefix,
+  preserveAspectRatio = "xMidYMid meet",
 }: {
   slug: ProjectSlug;
   className?: string;
+  // Optional prefix for the gradient id. The same cover can now appear twice on one page -
+  // once inline in its row and once in the cursor-following preview - and a shared id would be
+  // a duplicate-id violation. Deterministic (not useId) so the SSR markup is stable.
+  idPrefix?: string;
+  // "meet" (default) fits the whole artwork inside the box; "slice" fills the box and crops.
+  // The case-study plate is a fixed-height band, so it passes "slice" to fill it edge to edge.
+  preserveAspectRatio?: string;
 }) {
   const Cover = covers[slug];
   // The gradient id is slug-scoped: the homepage renders four covers at once, and a shared
   // id would be a duplicate-id violation.
-  const background = `pc-bg-${slug}`;
+  const background = `${idPrefix ? `${idPrefix}-` : ""}pc-bg-${slug}`;
   return (
     <svg
       viewBox="0 0 800 500"
       aria-hidden="true"
       focusable="false"
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio={preserveAspectRatio}
       className={className ?? "h-auto w-full"}
     >
       <defs>

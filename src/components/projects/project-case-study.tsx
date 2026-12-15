@@ -14,6 +14,7 @@ import type { RepoMetadata } from "@/lib/github";
 import { readL10nWithFallback } from "@/types/content";
 import { ArrowUpRightIcon } from "@/components/ui/icons";
 import { ChapterRail } from "@/components/projects/chapter-rail";
+import { ProjectCover } from "@/components/projects/project-cover";
 
 type Props = {
   project: Project;
@@ -235,6 +236,24 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
             </a>
           ) : null}
         </div>
+
+        {/* Cover as a wide plate under the header. The same deterministic SVG the index uses, at
+            full column width, so the case study opens on the project's own artwork instead of a
+            wall of text. aria-hidden: the h1 already names the page. idPrefix keeps its gradient
+            id distinct from the homepage copy if both ever render together.
+            Capped height: at 1344px wide the 800:500 art renders 840px tall, which pushed the
+            whole first screen into artwork. max-h caps it and object-cover crops the plate. */}
+        <div
+          className="case-cover relative mt-12 h-[clamp(16rem,38vw,28rem)] overflow-hidden rounded-xl border border-line"
+          data-reveal
+        >
+          <ProjectCover
+            slug={project.slug}
+            idPrefix="case"
+            preserveAspectRatio="xMidYMid slice"
+            className="absolute inset-0 h-full w-full"
+          />
+        </div>
       </section>
 
       {description ? (
@@ -291,24 +310,34 @@ export function ProjectCaseStudy({ project, description, metadata, locale }: Pro
 
       {nextProject ? (
         <SectionBlock id="next-project" title={copy.cta.nextProject} index={indexOf("next-project")}>
-          <Card className="section-body mt-6 flex max-w-prose flex-col gap-3">
-            <h3 className="font-display text-2xl tracking-tight">
-              <Link
-                className="no-underline transition-colors duration-200 motion-reduce:transition-none hover:text-accent"
-                href={`/${locale}/projects/${nextProject.slug}`}
-              >
+          {/* A wide closing plate: the next project's own artwork at column width, with the name
+              over it. This is the "next chapter" beat - the old card was a small text box that
+              read as a footnote at the end of a long read. The whole plate is one link, so the
+              entire surface is a target and the name carries the accessible label. */}
+          <Link
+            href={`/${locale}/projects/${nextProject.slug}`}
+            className="next-project section-body group mt-6 block overflow-hidden rounded-xl border border-line no-underline transition-colors duration-200 motion-reduce:transition-none hover:border-accent"
+          >
+            <div className="next-project__art relative h-[clamp(12rem,28vw,20rem)] overflow-hidden">
+              <ProjectCover
+                slug={nextProject.slug}
+                idPrefix="next"
+                preserveAspectRatio="xMidYMid slice"
+                className="absolute inset-0 h-full w-full"
+              />
+            </div>
+            <div className="flex flex-col gap-3 p-6 sm:p-8">
+              <h3 className="font-display text-2xl tracking-tight transition-colors duration-200 motion-reduce:transition-none group-hover:text-accent sm:text-3xl">
                 {nextProject.name}
-              </Link>
-            </h3>
-            {nextDescription ? (
-              <p className="text-text-secondary">{nextDescription}</p>
-            ) : null}
-            <p>
-              <Link className="text-accent no-underline hover:text-accent" href={`/${locale}/projects/${nextProject.slug}`}>
-                {copy.cta.caseStudy}
-              </Link>
-            </p>
-          </Card>
+              </h3>
+              {nextDescription ? (
+                <p className="max-w-prose text-text-secondary">{nextDescription}</p>
+              ) : null}
+              <span className="font-mono text-xs tracking-widest text-accent uppercase">
+                {copy.cta.caseStudy} <ArrowUpRightIcon className="inline h-3 w-3" aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
         </SectionBlock>
       ) : null}
     </>
