@@ -27,17 +27,35 @@ test("read hides draft values and readL10nWithFallback picks the verified locale
   assert.equal(readL10nWithFallback(field, "en"), "English");
 });
 
-test("case-study narrative slots are empty, so the sections are omitted", () => {
+// Every narrative slot that exists must carry a verified value: a slot with no verified locale
+// would render nothing while pretending to be content (PRD 12). Verified text must also be
+// non-empty - a blank string behind "verified" is worse than an omitted section.
+test("every narrative slot is verified and non-empty", () => {
   for (const project of projects) {
     const narrative = narrativeFor(project.slug);
     for (const [section, field] of Object.entries(narrative)) {
       const verified =
         read(field!.en) !== undefined || read(field!.id) !== undefined;
       assert.ok(verified, `${project.slug}.${section} holds unverified text`);
+      for (const locale of ["en", "id"] as const) {
+        const value = read(field![locale]);
+        if (value !== undefined) {
+          assert.ok(value.trim().length > 0, `${project.slug}.${section}.${locale} is empty`);
+        }
+      }
     }
   }
-  // At the D5 freeze nothing narrative is approved, so no section may render.
+});
+
+// The content set is deliberately uneven: a project with no supporting evidence for a section
+// omits it rather than padding it. atlas-homeserver has no results chapter because its repo
+// carries no benchmark or outcome figure to cite; the other three do.
+test("sections without repository evidence stay omitted", () => {
+  assert.equal(narrativeFor("atlas-homeserver").results, undefined);
+  for (const slug of ["heavydesk", "labkeu-pentest", "cybercode"] as const) {
+    assert.ok(narrativeFor(slug).results, `${slug} should have a results chapter`);
+  }
   for (const project of projects) {
-    assert.deepEqual(Object.keys(narrativeFor(project.slug)), []);
+    assert.ok(narrativeFor(project.slug).problem, `${project.slug} should have a problem chapter`);
   }
 });

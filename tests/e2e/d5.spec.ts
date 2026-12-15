@@ -50,7 +50,10 @@ test("all four case studies resolve in both locales", async ({ page }) => {
 });
 
 // PRD 12 / roadmap 2.4: an unverified section is omitted, never labelled as pending.
-test("unverified case-study sections are absent, with no placeholder copy", async ({
+// The narrative slots are now filled from the repositories, so this checks the two rules that
+// still hold: no placeholder copy anywhere, and a section without repository evidence stays
+// omitted rather than padded (atlas-homeserver has no results chapter).
+test("no placeholder copy, and sections without evidence stay omitted", async ({
   page,
   request,
 }) => {
@@ -62,7 +65,8 @@ test("unverified case-study sections are absent, with no placeholder copy", asyn
       );
       await page.goto(`/${locale}/projects/${slug}`);
       for (const id of ["problem", "architecture", "development", "challenges", "results"]) {
-        await expect(page.locator(`#${id}`), `${slug}/${locale} #${id}`).toHaveCount(0);
+        const expected = slug === "atlas-homeserver" && id === "results" ? 0 : 1;
+        await expect(page.locator(`#${id}`), `${slug}/${locale} #${id}`).toHaveCount(expected);
       }
     }
   }
