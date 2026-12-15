@@ -18,10 +18,16 @@ import * as THREE from "three";
 
 // ~5.7 s cycle. Slow enough to read as a system idling rather than a loading spinner.
 const BREATH_SPEED = 1.1;
-// Nodes drift against the group's pointer turn. The shell itself never idle-spins: an object
-// that rotates on its own clock reads as a turntable toy, which is the one thing this must not
-// look like.
+// Nodes drift against the group's pointer turn.
 const NODE_SPIN = 0.03;
+// Idle spin: the shell keeps turning slowly on its own clock even when the pointer is still.
+// An earlier version deliberately did not do this (the note was "an object that rotates on its
+// own clock reads as a turntable toy"), but a hero that freezes the moment the visitor stops
+// moving reads as a screenshot, not a scene. The rate is the compromise: 0.07 rad/s is a full
+// revolution in ~90s - slow enough that it reads as drifting/weightless rather than a spinning
+// display, and it is added on top of the pointer turn rather than replacing it, so moving the
+// pointer still visibly steers the object.
+const IDLE_SPIN = 0.07;
 // The hero type is centred and nearly full-bleed, so anything placed at the origin sits behind
 // the name and reads as a watermark. The object is composed as a small artifact in the empty
 // band under the CTA row instead: a specimen the type sits above, not a texture behind it.
@@ -101,6 +107,11 @@ function HeroObject() {
   const proximity = useRef(0);
   // 0..1, decays: click pulse on the core.
   const pulse = useRef(0);
+  // Accumulated idle rotation, in radians. Kept separate from the damped pointer turn so the
+  // two do not fight: the pointer target is absolute (damp toward a value), the idle spin is
+  // incremental (add delta * rate). Mixing them into one target would make the object snap back
+  // to the same angle every time the pointer stops.
+  const idleSpin = useRef(0);
 
   useEffect(() => {
     const section = document.getElementById("home");
@@ -373,9 +384,15 @@ function HeroObject() {
     // Proximity widens the range slightly, so moving toward the object feels like it is turning
     // toward the visitor rather than just following the pointer 1:1.
     const reach = 1 + near * 0.35;
+
+    // Idle spin accumulates independently of the pointer. The damped pointer turn is an absolute
+    // target, so it would otherwise pull the object back to the same angle the moment the pointer
+    // stops; this offset keeps it turning. It is added to the pointer term, so both still steer
+    // the same axis and the pointer remains in charge when it moves.
+    idleSpin.current += delta * IDLE_SPIN;
     group.current.rotation.y = THREE.MathUtils.damp(
       group.current.rotation.y,
-      px * (Math.PI / 8) * reach + s * 0.85,
+      px * (Math.PI / 8) * reach + s * 0.85 + idleSpin.current,
       2.5,
       delta,
     );
