@@ -92,6 +92,52 @@ function HeroObject() {
   // one. Damping that transition would need dozens of frames, and the loop can go idle before it
   // lands - so the first placement snaps. Later resizes ease.
   const placed = useRef(false);
+  // Pointer tracked on the hero section itself, not R3F's state.pointer: the canvas sits at
+  // z-index -10 behind the h1, so R3F's own pointer events stop firing the moment the cursor
+  // crosses onto the name. That is most of the hero. Listening on the section keeps the
+  // interaction alive everywhere in the hero, and it is also what makes proximity possible.
+  const pointer = useRef({ x: 0, y: 0 });
+  // 0..1, damped: how close the pointer is to the object's projected position.
+  const proximity = useRef(0);
+  // 0..1, decays: click pulse on the core.
+  const pulse = useRef(0);
+
+  useEffect(() => {
+    const section = document.getElementById("home");
+    if (!section) return;
+
+    const onMove = (e: PointerEvent) => {
+      const r = section.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      pointer.current.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      pointer.current.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      // Single-frame tier runs frameloop="demand": without this the pointer move would write the
+      // ref but never draw. One invalidate per move keeps the interaction alive on that tier too.
+      invalidate();
+    };
+    const onLeave = () => {
+      pointer.current.x = 0;
+      pointer.current.y = 0;
+      invalidate();
+    };
+    // Click anywhere in the hero pulses the core, except on actual controls: a visitor clicking
+    // "Explore portfolio" is trying to navigate, not to play with the background.
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("a, button")) return;
+      pulse.current = 1;
+      invalidate();
+    };
+
+    section.addEventListener("pointermove", onMove, { passive: true });
+    section.addEventListener("pointerleave", onLeave, { passive: true });
+    section.addEventListener("pointerdown", onDown, { passive: true });
+    return () => {
+      section.removeEventListener("pointermove", onMove);
+      section.removeEventListener("pointerleave", onLeave);
+      section.removeEventListener("pointerdown", onDown);
+    };
+  }, []);
 
   useEffect(() => {
     let frame = 0;
@@ -297,24 +343,52 @@ function HeroObject() {
     eased.current = THREE.MathUtils.damp(eased.current, scroll.current, 4.5, delta);
     const s = eased.current;
 
+    // The hero-section pointer, normalised -1..1. Replaces state.pointer, which goes dead over
+    // the h1 because the canvas is behind it.
+    const px = pointer.current.x;
+    const py = pointer.current.y;
+
+    // Proximity: 1 when the pointer is on the object's projected position, 0 when it is a full
+    // half-viewport away. The object's projected position in normalised space is its world
+    // position divided by the visible half-extents; since the anchor is derived from the name's
+    // centre, this is a cheap approximation rather than a projection matrix multiply.
+    const objNx = anchorX.current / (2.2 * (state.viewport.width / state.viewport.height));
+    const objNy = anchorY.current / 2.2;
+    const dx = px - objNx;
+    const dy = py - objNy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    // Falls off over ~0.9 normalised units, so the effect is felt across the hero but is
+    // strongest near the cage.
+    const targetProximity = Math.max(0, 1 - dist / 0.9);
+    proximity.current = THREE.MathUtils.damp(proximity.current, targetProximity, 3.5, delta);
+    const near = proximity.current;
+
+    // Pulse decays over roughly a second and a half; a click is a single event, so it is a
+    // decaying scalar rather than an animation.
+    pulse.current = THREE.MathUtils.damp(pulse.current, 0, 2.6, delta);
+    const hit = pulse.current;
+
     // Pointer parallax is rotation plus a small translation: rotation alone is a turntable,
     // the offset is what makes the object sit in a volume. Both damped, both cheap.
+    // Proximity widens the range slightly, so moving toward the object feels like it is turning
+    // toward the visitor rather than just following the pointer 1:1.
+    const reach = 1 + near * 0.35;
     group.current.rotation.y = THREE.MathUtils.damp(
       group.current.rotation.y,
-      state.pointer.x * (Math.PI / 8) + s * 0.85,
+      px * (Math.PI / 8) * reach + s * 0.85,
       2.5,
       delta,
     );
     group.current.rotation.x = THREE.MathUtils.damp(
       group.current.rotation.x,
-      -state.pointer.y * (Math.PI / 12),
+      -py * (Math.PI / 12) * reach,
       2.5,
       delta,
     );
     if (placed.current) {
       group.current.position.x = THREE.MathUtils.damp(
         group.current.position.x,
-        anchorX.current + state.pointer.x * 0.06,
+        anchorX.current + px * 0.06 * reach,
         2.5,
         delta,
       );
@@ -326,7 +400,7 @@ function HeroObject() {
     } else {
       group.current.position.y = THREE.MathUtils.damp(
         group.current.position.y,
-        anchorY.current - state.pointer.y * 0.06,
+        anchorY.current - py * 0.06 * reach,
         2.5,
         delta,
       );
@@ -356,21 +430,29 @@ function HeroObject() {
     // the drift is identical at 30 and 144 Hz.
     if (nodes.current) nodes.current.rotation.y = -t * NODE_SPIN;
 
+    // ---- interaction: proximity + click pulse -------------------------------------------------
+    // Proximity widens the cage a little and brightens its lines as the pointer approaches, so
+    // the object visibly turns toward the visitor. Pulse is a click: the core spikes and the cage
+    // snaps outward, then both settle back. Both are multipliers on the same authored bases as
+    // the scroll beat, so at rest (near = 0, hit = 0, s = 0) the frame is unchanged.
+    const cageScale = 1 + (SHELL_SCALE_MAX - 1) * s + near * 0.06 + hit * 0.1;
+    const cageOpacity =
+      SHELL_OPACITY_BASE * (1 - s * 0.92) * (1 + near * 0.9 + hit * 1.6);
+    const nodeScale = 1 + (NODE_SCALE_MAX - 1) * s + near * 0.04 + hit * 0.08;
+
     // ---- the disperse beat -------------------------------------------------------------------
     // One progress value drives four things, in this order of visibility: cage expands and
     // thins, nodes spread wider than the cage, core flares then dies. Written as multipliers on
     // the authored bases, so s = 0 renders exactly the resting composition.
     if (shell.current) {
-      const scale = 1 + (SHELL_SCALE_MAX - 1) * s;
-      shell.current.scale.setScalar(scale);
-      (shell.current.material as THREE.MeshBasicMaterial).opacity =
-        SHELL_OPACITY_BASE * (1 - s * 0.92);
+      shell.current.scale.setScalar(cageScale);
+      (shell.current.material as THREE.MeshBasicMaterial).opacity = cageOpacity;
     }
 
     if (nodes.current) {
-      const scale = 1 + (NODE_SCALE_MAX - 1) * s;
-      nodes.current.scale.setScalar(scale);
-      (nodes.current.material as THREE.PointsMaterial).opacity = NODE_OPACITY_BASE * (1 - s);
+      nodes.current.scale.setScalar(nodeScale);
+      (nodes.current.material as THREE.PointsMaterial).opacity =
+        NODE_OPACITY_BASE * (1 - s) * (1 + near * 0.7 + hit * 1.2);
     }
 
     if (glow.current && hotspot.current) {
@@ -391,11 +473,18 @@ function HeroObject() {
       // reads as damaged. So the resting brightness is roughly a third of what it was when the
       // object lived in empty space below the CTAs. It is still the light source for the scene; it
       // is just no longer competing with the one thing on the page that must stay legible.
+      // Proximity brightens the core a little; a click spikes it hard and expands the halo, so the
+      // pulse reads as the system answering rather than as a separate effect layered on top.
+      // The multiplier stays bounded so the resting brightness behind the name is still the
+      // low value that keeps the glyphs crisp.
+      const lift = 1 + near * 0.55 + hit * 2.2;
       (glow.current.material as THREE.SpriteMaterial).opacity =
-        (0.2 + breath * 0.14) * (1 - s) + flare * 0.5;
-      glow.current.scale.setScalar((1 + breath * 0.08) * (1 + flare * 0.35));
-      hotspot.current.scale.setScalar(1 + breath * 0.25 + flare * 0.6);
-      (hotspot.current.material as THREE.MeshBasicMaterial).opacity = coreAlpha * 0.45;
+        ((0.2 + breath * 0.14) * (1 - s) + flare * 0.5) * lift;
+      glow.current.scale.setScalar(
+        (1 + breath * 0.08) * (1 + flare * 0.35) * (1 + near * 0.12 + hit * 0.55),
+      );
+      hotspot.current.scale.setScalar(1 + breath * 0.25 + flare * 0.6 + hit * 0.9);
+      (hotspot.current.material as THREE.MeshBasicMaterial).opacity = coreAlpha * 0.45 * lift;
     }
   });
 

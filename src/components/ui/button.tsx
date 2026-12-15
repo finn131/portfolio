@@ -14,8 +14,12 @@ type Props = ComponentProps<"a"> & { variant?: keyof typeof variants };
 
 export function Button({ variant = "primary", className, children, ...rest }: Props) {
   return (
+    // ...rest must be spread. It was not, which meant every prop on a Button - including href -
+    // was silently dropped: both hero CTAs rendered as <a> elements with no destination. They
+    // looked correct and did nothing when clicked.
     <a
       className={cx(base, variants[variant], className)}
+      {...rest}
       {...(rest.target === "_blank" ? { rel: "noopener noreferrer" } : {})}
     >
       {children}
