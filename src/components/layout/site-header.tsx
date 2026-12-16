@@ -28,10 +28,16 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   const scrolled = useScrolled();
   const [open, setOpen] = useState(false);
 
-  const items = sections.map((id) => ({
-    href: `/${locale}#${id}`,
-    label: sectionLabel(id, locale),
-  }));
+  // Homepage sections come from the shared sections list (anchors). Blog is a route, not a
+  // homepage anchor, so it is appended here rather than added to sections - sections also drives
+  // the footer anchor list and the "navigation lists exactly the rendered sections" test.
+  const items = [
+    ...sections.map((id) => ({
+      href: `/${locale}#${id}`,
+      label: sectionLabel(id, locale),
+    })),
+    { href: `/${locale}/blog`, label: copy.nav.blog },
+  ];
 
   useEffect(() => {
     if (!open) return;

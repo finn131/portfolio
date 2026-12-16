@@ -63,12 +63,13 @@ test("verified descriptions appear in both locales", async ({ page }) => {
 test("navigation lists exactly the rendered sections", async ({ page }) => {
   await page.goto("/en");
   const navText = await page.locator("header nav > ul").innerText();
-  expect(navText.replace(/\s+/g, " ").trim().toLowerCase()).toBe("home projects contact");
+  // Homepage sections come from config/sections; Blog is a route appended to the same list.
+  expect(navText.replace(/\s+/g, " ").trim().toLowerCase()).toBe("home projects contact blog");
 
   const footerLinks = await page
     .locator("footer nav a")
     .evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).getAttribute("href")));
-  expect(footerLinks).toEqual(["/en#home", "/en#projects", "/en#contact"]);
+  expect(footerLinks).toEqual(["/en#home", "/en#projects", "/en#contact", "/en/blog"]);
 });
 
 test("unverified sections are absent from the homepage", async ({ page }) => {

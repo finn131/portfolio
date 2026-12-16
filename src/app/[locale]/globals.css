@@ -638,6 +638,183 @@ blockquote cite {
   }
 }
 
+/* Blog prose.
+
+   The articles were written in WordPress with inline styles; the converter strips them and this
+   is the one place the reading typography is defined. Dark-only, same palette as the rest of the
+   site. No animation: a blog post is for reading, and the page already owns the motion vocabulary
+   elsewhere.
+
+   Headings get an anchor link from rehype-autolink-headings; it is visually hidden until
+   hover/focus so the heading reads clean but stays linkable. */
+.prose-blog {
+  color: var(--color-text-secondary);
+  line-height: 1.75;
+}
+
+.prose-blog > * + * {
+  margin-top: 1.1rem;
+}
+
+.prose-blog h2,
+.prose-blog h3 {
+  font-family: var(--font-display);
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  scroll-margin-top: 6rem;
+}
+
+.prose-blog h2 {
+  font-size: 1.5rem;
+  margin-top: 2.5rem;
+}
+
+.prose-blog h3 {
+  font-size: 1.2rem;
+  margin-top: 2rem;
+}
+
+.prose-blog a {
+  color: var(--color-accent);
+  text-underline-offset: 2px;
+}
+
+.prose-blog strong {
+  color: var(--color-text);
+}
+
+.prose-blog code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.35rem;
+  color: var(--color-silver);
+}
+
+.prose-blog pre {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.prose-blog pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--color-silver);
+}
+
+.prose-blog ul,
+.prose-blog ol {
+  padding-left: 1.25rem;
+}
+
+.prose-blog ul {
+  list-style: disc;
+}
+
+.prose-blog ol {
+  list-style: decimal;
+}
+
+.prose-blog li + li {
+  margin-top: 0.4rem;
+}
+
+.prose-blog blockquote {
+  margin-block: 1.5rem;
+}
+
+.prose-blog table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.prose-blog th,
+.prose-blog td {
+  border: 1px solid var(--color-line);
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose-blog th {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.prose-blog hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin-block: 2rem;
+}
+
+.prose-blog .heading-anchor {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Callout: the WordPress box (TL;DR, warnings, related links) flattened to one quiet panel.
+   Left border carries the accent; no per-box colours survive the conversion. */
+.blog-callout {
+  margin-block: 1.75rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+}
+
+.blog-callout__title {
+  margin-bottom: 0.6rem;
+  font-family: var(--font-display);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.blog-callout .prose-blog > * + * {
+  margin-top: 0.6rem;
+}
+
+/* Card grid: the WordPress feature grid, as a responsive set of small panels. */
+.blog-cards {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  margin-block: 1.75rem;
+}
+
+.blog-card {
+  padding: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+}
+
+.blog-card__title {
+  margin-bottom: 0.4rem;
+  font-family: var(--font-display);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.blog-card .prose-blog {
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
 /* Contact pills: the same kinetic vocabulary as a project row, at a smaller scale.
 
    The label lifts 2px and the icon drifts 2px up-right, on the base token. Colour already

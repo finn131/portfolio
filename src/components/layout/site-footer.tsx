@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CopyrightYear } from "@/components/layout/copyright-year";
 import { sections, sectionLabel } from "@/config/sections";
 import { t, type Locale } from "@/lib/i18n";
@@ -41,6 +42,14 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                 </a>
               </li>
             ))}
+            <li>
+              <Link
+                href={`/${locale}/blog`}
+                className="font-mono text-xs tracking-widest text-text-muted uppercase no-underline transition-colors hover:text-accent motion-reduce:transition-none"
+              >
+                {copy.nav.blog}
+              </Link>
+            </li>
           </ul>
         </nav>
 
