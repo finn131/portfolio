@@ -123,6 +123,12 @@ export default async function BlogPostPage({
         <p className="max-w-prose text-lg text-text-secondary">{post.description}</p>
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-text-muted">
           <time dateTime={post.date}>{post.date}</time>
+          <span aria-hidden="true">·</span>
+          <span>
+            {locale === "en"
+              ? `${post.readingMinutes} min read`
+              : `${post.readingMinutes} menit baca`}
+          </span>
           {post.category ? <span className="text-accent">{post.category}</span> : null}
           {locale === "en" ? (
             <span className="rounded-full border border-line px-2 py-0.5 text-[0.65rem] tracking-widest uppercase">

@@ -24,9 +24,7 @@ Inilah *Server-Side Request Forgery* (SSRF) — kelas kerentanan di mana penyera
 4. Pencegahan: allowlist tujuan, pin hasil DNS ke koneksi, blokir rentang privat termasuk IPv4-mapped IPv6, matikan redirect, paksa IMDSv2, egress firewall.
 :::
 
----
-
-## 🎯 Apa Itu SSRF?
+## Apa Itu SSRF?
 
 SSRF adalah kerentanan di mana penyerang bisa memaksa server melakukan request jaringan ke tujuan yang ia pilih. Dalam [CWE-918 (Server-Side Request Forgery)](https://cwe.mitre.org/data/definitions/918.html), akarnya adalah kegagalan memvalidasi alamat tujuan sebelum request dibuat. Di [OWASP Top 10 2021](https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/) ia berdiri sebagai kategori sendiri, A10 — satu-satunya kategori yang lahir dari tren, bukan dari data insiden massal yang sudah terkumpul.
 
@@ -71,12 +69,12 @@ SSRF tidak lahir dari niat buruk. Ia lahir dari fitur yang wajar: sesuatu yang m
 - URL preview dan unfurl tautan — fitur "tempel tautan" yang mengambil judul, deskripsi, dan gambar Open Graph. Sink paling klasik, karena hasilnya memang ditampilkan balik ke pengguna: full-read SSRF dengan UI bawaan.
 - Image proxy dan generator thumbnail — server mengunduh gambar dari URL lalu me-resize atau mengonversinya. Sering juga menerima `?width=`, `?format=`, atau path relatif yang bisa diubah jadi absolut.
 - Webhook dan integrasi keluar — pengguna mendaftarkan URL tujuan notifikasi. Sah untuk fitur, tetapi tujuannya hampir tidak pernah divalidasi, dan hasil kirimnya kadang disimpan di log yang bisa dibaca pengguna lain.
-- Renderer HTML/PDF dan screenshot service — konversi HTML ke PDF atau pengambilan screenshot memuat subresource apa pun yang dirujuk dokumen: ``, ``, ``, bahkan referensi gambar eksternal di dalam file SVG yang diunggah.
+- Renderer HTML/PDF dan screenshot service — konversi HTML ke PDF atau pengambilan screenshot memuat subresource apa pun yang dirujuk dokumen: `<iframe>`, `<img>`, `<link>`, bahkan referensi gambar eksternal di dalam file SVG yang diunggah.
 - Importer dan fetcher data — impor dari URL, sinkronisasi feed RSS, pembacaan sitemap, konektor database, atau pipeline scraping. Inputnya bukan "URL milik pengguna" melainkan "URL yang ditemukan di dalam dokumen pihak ketiga", dan itulah kenapa validasinya sering terlewat.
 
 Pola terakhir layak digarisbawahi, karena ia menjelaskan gelombang CVE SSRF 2025–2026: aplikasi memvalidasi URL utama yang dimasukkan pengguna, lalu lupa bahwa ada URL lain yang datang dari dalam dokumen yang diambilnya. Itu persis mekanisme CVE-2026-47260 pada Koel dan CVE-2026-46497 pada Crawlee — keduanya dibahas di bagian CVE nanti.
 
-## ⚙️ Cara Kerja: 4 Tahap
+## Cara Kerja: 4 Tahap
 
 Rantainya pendek: satu nilai yang dikendalikan penyerang, satu panggilan HTTP tanpa validasi, satu request yang keluar dari dalam, dan satu hasil yang kembali atau satu efek samping yang terjadi.
 
@@ -121,7 +119,7 @@ curl -X POST http://target/api/preview \
   -d '{"url":"http://169.254.169.254/latest/meta-data/iam/security-credentials/app-role"}'
 ```
 
-```text
+```json
 # yang kembali ke penyerang di body respons preview:
 {
   "Code": "Success",
@@ -141,16 +139,16 @@ Perhatikan bahwa validasi regex di atas terlihat masuk akal dan sama sekali tida
 
 :::callout
 ⚠️ Tiga Alasan Ia Lolos dari Deteksi
-(1) Request-nya sah — yang menghubungi alamat internal adalah server Anda sendiri, dari IP yang memang berhak. Di log firewall, ini bukan anomali. (2) Tidak ada payload berbahaya — tidak ada `UNION`, tidak ada ``, tidak ada `../`. Isi body cuma URL yang sintaksnya benar. (3) Arahnya keluar — WAF dan IDS yang memeriksa request *masuk* tidak melihat apa pun; request yang berbahaya adalah yang keluar dari server, dan jarang ada yang memantau arah itu.
+(1) Request-nya sah — yang menghubungi alamat internal adalah server Anda sendiri, dari IP yang memang berhak. Di log firewall, ini bukan anomali. (2) Tidak ada payload berbahaya — tidak ada `UNION`, tidak ada `<script>`, tidak ada `../`. Isi body cuma URL yang sintaksnya benar. (3) Arahnya keluar — WAF dan IDS yang memeriksa request *masuk* tidak melihat apa pun; request yang berbahaya adalah yang keluar dari server, dan jarang ada yang memantau arah itu.
 :::
 
 Konsekuensinya praktis: SSRF hampir selalu ditemukan belakangan, dan biasanya bukan oleh pemantauan. Ia ditemukan saat seseorang melakukan audit, saat pentest, atau saat sudah terjadi sesuatu. Karena itu kontrol yang efektif untuk SSRF bukan deteksi berbasis signature, melainkan pembatasan tegas di jalur keluar — egress allowlist, validasi IP, dan metadata yang menolak akses tanpa sesi.
 
 :::callout
-🔗 Terkait: SSRF satu keluarga dengan kerentanan yang memanfaatkan kepercayaan antar-komponen. Pada [HTTP Request Smuggling](https://edusoftcenter.com/http-request-smuggling-desync-dua-server-tidak-sepakat/), yang dieksploitasi adalah ketidaksepakatan dua parser di jalur yang sama. Pada [Web Cache Poisoning & Deception](https://edusoftcenter.com/web-cache-poisoning-deception-risiko-di-balik-http-cache/), yang dieksploitasi adalah cache bersama. Tiga-tiganya berbagi satu asumsi yang sama: lapisan perantara dipercaya tanpa diverifikasi.
+🔗 Terkait: SSRF satu keluarga dengan kerentanan yang memanfaatkan kepercayaan antar-komponen. Pada [HTTP Request Smuggling](/id/blog/http-request-smuggling-desync-dua-server-tidak-sepakat), yang dieksploitasi adalah ketidaksepakatan dua parser di jalur yang sama. Pada [Web Cache Poisoning & Deception](https://edusoftcenter.com/web-cache-poisoning-deception-risiko-di-balik-http-cache/), yang dieksploitasi adalah cache bersama. Tiga-tiganya berbagi satu asumsi yang sama: lapisan perantara dipercaya tanpa diverifikasi.
 :::
 
-## 🗺️ Jenis-Jenis SSRF: Full-Read, Semi-Blind, Blind
+## Jenis-Jenis SSRF: Full-Read, Semi-Blind, Blind
 
 Pengelompokan yang paling berguna bukan berdasarkan teknik, melainkan berdasarkan berapa banyak yang bisa dilihat penyerang. Ini menentukan seberapa cepat eksploitasi berjalan, dan seberapa berbahaya temuan itu saat dilaporkan.
 
@@ -200,7 +198,7 @@ http://169.254.169.254#@allowed.example/
 
 Kesimpulan dari tabel ini sederhana dan sering menyakitkan untuk didengar: *tidak ada validasi berbasis string yang cukup*. Anda harus memvalidasi hasil akhirnya — alamat IP yang benar-benar akan dibuka — dan melakukannya pada saat koneksi dibuat, bukan sebelumnya. Itu sebabnya bagian mitigasi nanti menekankan resolusi DNS yang dipin, bukan regex yang lebih panjang.
 
-## ☁️ SSRF di Cloud: 169.254.169.254 dan Kredensial yang Menunggu
+## SSRF di Cloud: 169.254.169.254 dan Kredensial yang Menunggu
 
 Kalau ada satu alamat yang membuat SSRF naik kelas dari "menarik" menjadi "kritis", itu `169.254.169.254`. Ini alamat link-local yang disediakan penyedia cloud untuk *instance metadata service*: tempat instance bertanya "saya siapa, dan apa kredensial saya". Layanan ini by design hanya bisa diakses dari dalam instance, tanpa autentikasi di generasi pertama. Artinya, bagi penyerang yang punya SSRF, ia adalah mesin ATM tanpa PIN.
 
@@ -237,7 +235,7 @@ Pelajaran dari tabel ini: daftar blokir IP yang hardcoded akan selalu ketinggala
 ✨ Catatan IMDSv2: token-nya diminta lewat `PUT` ke `/latest/api/token` dengan header `X-aws-ec2-metadata-token-ttl-seconds`. Ini penting karena banyak sink SSRF hanya bisa mengirim `GET` sederhana. Jadi memaksa IMDSv2 bukan sekadar menambah autentikasi — ia mempersempit bentuk request yang bisa dipakai penyerang. Di AWS, pengaturan ini bisa dikunci di level akun dan di level instance (`HttpTokens: required`, `HttpPutResponseHopLimit: 1`).
 :::
 
-## 📊 Dampak: Empat Dimensi
+## Dampak: Empat Dimensi
 
 Dampak SSRF tidak tunggal. Ia menyebar ke empat dimensi, dan dimensi ketiga sering yang paling merusak justru karena tidak terlihat seperti kebocoran data.
 
@@ -250,7 +248,7 @@ Dampak SSRF tidak tunggal. Ia menyebar ke empat dimensi, dan dimensi ketiga seri
 
 Ada satu dimensi tambahan yang jarang masuk laporan tetapi sering muncul di insiden: *reputasi*. Kalau server Anda dipakai mengirim request ke pihak ketiga, yang tercatat sebagai pelaku adalah IP dan domain Anda. Dalam kasus ekstrem, ini berujung pada domain Anda masuk daftar blokir atau akun cloud Anda dibatasi — kerusakan yang tidak bisa di-rollback dengan patch.
 
-## 🧾 CVE dan Kasus Nyata
+## CVE dan Kasus Nyata
 
 SSRF bukan kelas yang berhenti di teori. Berikut advisory yang terdokumentasi, dari komponen infrastruktur sampai library yang mungkin ada di `package.json` Anda.
 
@@ -275,7 +273,7 @@ Tujuh advisory di tabel ini semuanya terbit pada 2026, dan semuanya punya bentuk
 | Starlette (`StaticFiles` di Windows) | CVE-2026-48818, CVSS 7.5 | Path UNC seperti `\\attacker.com\share` memicu `os.path.realpath` membuka koneksi SMB keluar sebelum path ditolak. Responsnya tetap 404, tetapi kredensial NTLMv2 service account sudah terkirim. | 1.1.0 |
 | Fedify | CVE-2026-50131, CVSS 8.6 (advisory) | Validasi IPv4 memblokir rentang privat umum tetapi meloloskan rentang reserved, multicast, benchmarking, dan CGNAT. Perbaikan atas advisory SSRF sebelumnya, dan tetap belum lengkap. | 1.9.12, 1.10.11, 2.0.19, 2.1.15, 2.2.4 |
 | Sync-in Server | CVE-2026-47684, CVSS 7.7 (advisory) | Regex blocklist IP privat tidak mengenali IPv4-mapped IPv6 seperti `::ffff:127.0.0.1`, sehingga proteksi SSRF bisa dilewati di sistem dual-stack. | 2.3.0 |
-| Koel | CVE-2026-47260, CVSS 7.7 (advisory) | URL feed podcast divalidasi, tetapi URL `` di dalam RSS disimpan tanpa validasi. Saat episode diputar, server mengunduh URL itu dan men-stream hasilnya ke pengguna. | 9.3.5 |
+| Koel | CVE-2026-47260, CVSS 7.7 (advisory) | URL feed podcast divalidasi, tetapi URL `<enclosure>` di dalam RSS disimpan tanpa validasi. Saat episode diputar, server mengunduh URL itu dan men-stream hasilnya ke pengguna. | 9.3.5 |
 | Erlang/OTP `ftp` | CVE-2026-48858, CVSS 6.5 | Handler PASV mengambil IP dari respons `227` milik server FTP lalu menyambung ke sana tanpa membandingkannya dengan peer koneksi kontrol. Server FTP jahat bisa mengalihkan koneksi data ke host internal. | OTP 27.3.4.13, 28.5.0.2, 29.0.2 |
 | Crawlee (Python) | CVE-2026-46497, CVSS v4 2.3 | SSRF lewat URL yang diturunkan dari sitemap. Skornya rendah karena butuh interaksi, tetapi mekanismenya penting: URL berbahaya datang dari dokumen yang diambil server, bukan dari input pengguna. | 1.7.0 |
 
@@ -295,10 +293,10 @@ Kalau ada satu insiden yang layak dijadikan studi kasus wajib untuk SSRF, itu br
 Tiga hal membuat insiden ini instruktif. Pertama, komponen yang rentan adalah lapisan keamanan itu sendiri — bukan kode bisnis. Kedua, kerusakannya tidak berasal dari satu kesalahan, melainkan dari rantai: SSRF, lalu metadata tanpa perlindungan, lalu role yang izinnya terlalu luas. Ketiga, tidak ada satu pun dari ketiga mata rantai itu yang terlihat berbahaya saat diuji terpisah. Kalau Anda hanya memperbaiki satu, rantainya putus — dan itulah alasan mitigasi SSRF harus berlapis.
 
 :::callout
-🔗 Terkait: Kalau akar masalahnya ada di dependency, itu wilayah [Software Supply Chain Attack](https://edusoftcenter.com/software-supply-chain-attack-satu-library-ribuan-korban/) — dan kasus paket `ip` menunjukkan bagaimana library yang dirancang untuk bertahan justru bisa jadi sumber celah. Untuk pola eskalasi dari satu akses kecil menjadi kompromi penuh, bandingkan dengan [Prototype Pollution: Sudut Pandang Server-Side](https://edusoftcenter.com/prototype-pollution-sudut-pandang-server-side/).
+🔗 Terkait: Kalau akar masalahnya ada di dependency, itu wilayah [Software Supply Chain Attack](https://edusoftcenter.com/software-supply-chain-attack-satu-library-ribuan-korban/) — dan kasus paket `ip` menunjukkan bagaimana library yang dirancang untuk bertahan justru bisa jadi sumber celah. Untuk pola eskalasi dari satu akses kecil menjadi kompromi penuh, bandingkan dengan [Prototype Pollution: Sudut Pandang Server-Side](/id/blog/prototype-pollution-sudut-pandang-server-side).
 :::
 
-## 🛡️ Mitigasi Berlapis
+## Mitigasi Berlapis
 
 Defense in depth di SSRF punya bentuk yang jelas: batasi apa yang boleh dipanggil, batasi bagaimana cara memanggilnya, lalu batasi ke mana server boleh pergi. Urutannya dari yang paling murah dan paling spesifik ke yang paling mahal tetapi paling tahan lama.
 
@@ -402,7 +400,7 @@ Perhatikan tiga detail yang membuat kode di atas berbeda dari validasi biasa. Pe
 • Kalau Anda memakai library untuk memvalidasi IP, cek apakah versinya masih kena CVE. Paket `ip` adalah peringatan nyata bahwa helper semacam ini bukan jaminan.
 :::
 
-## ⏰ Checklist 24 Jam
+## Checklist 24 Jam
 
 Gunakan urutan ini ketika ada indikasi SSRF dieksploitasi — misalnya alert request ke metadata service, temuan audit, atau advisory yang membuat salah satu dependency Anda jadi sink. Gejalanya sering tidak dramatis: sebuah endpoint yang tiba-tiba dipanggil dari dalam, atau log keluar yang tidak biasa.
 
@@ -423,7 +421,7 @@ Gunakan urutan ini ketika ada indikasi SSRF dieksploitasi — misalnya alert req
 ⚠️ Peringatan: Checklist ini pedoman umum. Dampak nyata sangat tergantung pada apa yang bisa dijangkau server Anda. Kalau lingkungan Anda punya metadata service yang bisa diakses, role dengan izin luas, atau layanan internal tanpa autentikasi, perlakukan insiden ini sebagai insiden serius: rotasi kredensial, forensik penuh, dan koordinasi dengan tim cloud. Semua contoh payload di artikel ini bersifat ilustratif dan hanya untuk environment lab atau pengujian yang Anda miliki izinnya.
 :::
 
-## 🎯 Kesimpulan
+## Kesimpulan
 
 SSRF adalah kerentanan tentang posisi, bukan tentang payload. Server Anda dipercaya oleh jaringan internal karena ia memang bagian dari jaringan internal — punya alamat yang di-whitelist, kredensial yang melekat, dan akses ke layanan yang tidak pernah dirancang untuk menerima tamu. SSRF adalah cara meminjam kepercayaan itu lewat satu parameter URL yang tidak divalidasi. Karena itu ia tidak bisa ditutup dengan regex, tidak bisa ditutup dengan WAF, dan tidak bisa ditutup dengan library validasi saja.
 
@@ -440,7 +438,7 @@ Kabar baiknya, pencegahannya jelas dan bisa dikerjakan bertahap. Mulai dari allo
 - Log setiap outbound request yang dipicu pengguna, plus test regresi payload.
 :::
 
-## ❓ FAQ SSRF
+## FAQ SSRF
 
 ### Apa itu SSRF?
 
@@ -474,7 +472,7 @@ Bisa, meski tidak langsung. Jalur yang umum: SSRF dipakai menjangkau layanan int
 
 Tiga cara yang saling melengkapi. Pertama, uji payload ke alamat yang seharusnya ditolak: `127.0.0.1`, `[::ffff:127.0.0.1]`, `2852039166`, dan URL yang redirect ke internal. Kedua, pakai kanal out-of-band seperti Burp Collaborator atau interactsh untuk melihat apakah server benar-benar menghubungi host yang Anda kendalikan, terutama untuk blind SSRF. Ketiga, baca log egress: request ke rentang privat, ke `169.254.169.254`, atau ke port non-standar adalah sinyal yang tidak bisa disembunyikan.
 
-## 📚 Referensi
+## Referensi
 
 Semua sumber diakses 14 Desember 2026.
 

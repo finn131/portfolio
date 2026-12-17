@@ -23,9 +23,7 @@ Yang membuatnya licik bukan payload-nya — sering cuma satu header tambahan. Ia
 5. Mitigasi: tolak pesan ambigu di edge (CL+TE), normalisasi, HTTP/2 end-to-end, matikan connection reuse saat insiden, patch parser origin.
 :::
 
----
-
-## 🎯 Apa Itu HTTP Request Smuggling?
+## Apa Itu HTTP Request Smuggling?
 
 HTTP request smuggling adalah kelas kerentanan di mana dua HTTP parser yang berurutan — reverse proxy atau CDN di depan, origin server di belakang — membaca batas akhir sebuah request secara berbeda, sehingga sebagian byte dari satu request diperlakukan sebagai bagian dari request lain. Dalam [CWE-444 (Inconsistent Interpretation of HTTP Requests)](https://cwe.mitre.org/data/definitions/444.html), akarnya disebut ketidaksepakatan interpretasi antar-komponen. Spesifikasi yang mengatur ini adalah [RFC 9112 §6.3](https://datatracker.ietf.org/doc/html/rfc9112#section-6.3), bagian yang mendefinisikan bagaimana panjang message body ditentukan — dan bagian yang paling mudah diimplementasikan berbeda oleh dua tim.
 
@@ -50,7 +48,7 @@ Di sinilah akar teknisnya. HTTP/1.1 tidak punya satu cara untuk menyatakan "requ
 
 RFC 9112 mengantisipasi kombinasi berbahaya ini. Di [§6.3](https://datatracker.ietf.org/doc/html/rfc9112#section-6.3), kalau sebuah pesan membawa TE sekaligus CL, TE yang menang, dan pesan semacam itu "mungkin mengindikasikan upaya request smuggling" sehingga sebaiknya diperlakukan sebagai error. Aturan tegasnya ada di §6.1: server boleh menolak atau memproses dengan TE saja, tetapi *wajib menutup koneksi* setelah merespons pesan seperti itu; §6.2 menambahkan bahwa pengirim tidak boleh mengirim CL bersama TE. Itu dasar normatif untuk mitigasi paling murah: tolak, jangan pilih salah satu. Sayangnya banyak implementasi memilih "TE menang, CL diabaikan, lanjut saja" — dan di situ pintu masuknya.
 
-## 🔀 Anatomi: Kenapa Dua Server Bisa Beda Pendapat
+## Anatomi: Kenapa Dua Server Bisa Beda Pendapat
 
 Request smuggling butuh tiga syarat yang harus terpenuhi sekaligus. Kalau salah satu tidak ada, kelas ini tidak bisa terjadi — dan itu berguna secara operasional, karena berarti Anda punya tiga tempat untuk memutus rantainya.
 
@@ -82,7 +80,7 @@ ALUR REQUEST & TITIK SPLIT
 
 Setiap panah adalah batas parsing baru, bukan sekadar pipa. Setiap hop membaca request, memutuskan di mana ia berakhir, lalu menulis ulang ke hop berikutnya — sering dengan header yang ditambah, dihapus, atau digabung. Di situlah dua penggaris berbeda bertemu. Di rantai CDN → WAF → LB → origin, Anda bisa punya empat parser dan hanya mengontrol satu atau dua.
 
-## ⚙️ Varian: Dari CL.TE sampai CRLF Desync
+## Varian: Dari CL.TE sampai CRLF Desync
 
 Notasi varian dibaca sederhana: sisi kiri cara front-end membaca panjang, sisi kanan cara back-end. Jadi CL.TE berarti front-end memakai `Content-Length`, back-end memakai `Transfer-Encoding`. Sembilan baris di bawah adalah bentuk yang paling sering muncul di laporan nyata, bukan daftar lengkap.
 
@@ -188,7 +186,7 @@ Terakhir, **CRLF-powered desync**. Mekanismenya tetap CL.TE, tapi jalur masuknya
 **🔗 Terkait:** Efek paling sering dari desync adalah request yang "nyasar" ke cache atau ke response orang lain. Mekanisme penyalahgunaan cache-nya dibedah di [Web Cache Poisoning & Deception](https://edusoftcenter.com/web-cache-poisoning-deception-risiko-di-balik-http-cache/). Pola pikirnya juga mirip dengan [Prototype Pollution](https://edusoftcenter.com/prototype-pollution-a-server-side-perspective/): input yang terlihat seperti data, tapi diperlakukan sebagai instruksi oleh lapisan di bawahnya.
 :::
 
-## 📊 Dampak: Bukan Cuma Request Nyasar
+## Dampak: Bukan Cuma Request Nyasar
 
 Dampaknya bergerak dari bypass kontrol akses sampai pencurian sesi lintas user, dan semuanya berakar dari satu primitif: request berpindah pemilik. Karena itu tabel di bawah bukan daftar serangan terpisah, melainkan beberapa cara memakai primitif yang sama.
 
@@ -206,7 +204,7 @@ Dampaknya bergerak dari bypass kontrol akses sampai pencurian sesi lintas user, 
 Skor tinggi di kelas ini bukan karena tekniknya sulit, tapi karena *blast radius*-nya tidak bisa dibatasi. Satu bug parser di satu hop berlaku untuk semua user yang lewat hop itu, tanpa interaksi korban dan tanpa jejak di log aplikasi. Di SQL injection, dampaknya besar tapi biasanya terkurung di satu endpoint. Di desync, yang rusak adalah asumsi "request mana milik siapa" — dan seluruh model otorisasi Anda dibangun di atas asumsi itu.
 :::
 
-## 🧾 CVE dan Kasus Nyata
+## CVE dan Kasus Nyata
 
 Ini bukan teori dari makalah 2019. Sepanjang 2025–2026 CVE-nya datang dari komponen yang justru dipasang untuk *mengamankan* traffic: CDN, load balancer, reverse proxy, framework. Skor CVSS v3.1 di bawah diambil dari record NVD; bila metrik primer belum ada, angkanya dari CNA/ADP di record yang sama. Versi aman mengikuti advisory proyek, diverifikasi 07 Des 2026 lewat NVD API dan OSV.dev.
 
@@ -248,7 +246,7 @@ Pergeseran targetnya jelas: 2019–2021 didominasi CDN besar, sekarang parser di
 
 Satu kasus layak jadi pelajaran kebijakan: **AWS ALB berhadapan dengan IIS**. Perbedaan kecil dalam memperlakukan header dan nilainya (H-V discrepancy) menghasilkan desync yang tidak bisa diperbaiki AWS tanpa memutus kompatibilitas pelanggan. AWS memilih tidak menambal dan menyerahkan mitigasi ke dua setelan: `routing.http.drop_invalid_header_fields.enabled=true` dan `routing.http.desync_mitigation_mode=strictest`.
 
-## 🛡️ Mitigasi Berlapis
+## Mitigasi Berlapis
 
 Tidak ada satu setelan yang menyelesaikan kelas ini. Yang bekerja adalah memutus salah satu dari tiga syarat desync: buat parser sepakat, tolak pesan ambigu sebelum hop kedua, atau jangan pakai ulang koneksi saat state-nya meragukan.
 
@@ -269,7 +267,7 @@ Tidak ada satu setelan yang menyelesaikan kelas ini. Yang bekerja adalah memutus
 
 **📝 nginx: Pola Berbahaya vs Aman + Setelan AWS**
 
-```text
+```nginx
 # ❌ BERBAHAYA — $uri sudah di-decode & dinormalisasi
 #    %0d%0a di path bisa jadi baris baru di request line upstream
 location /api/ {
@@ -289,7 +287,7 @@ if ($request_uri ~* "%0d|%0a") {
 }
 ```
 
-```text
+```bash
 # AWS ALB — dua setelan yang menutup sebagian besar jalur
 aws elbv2 modify-load-balancer-attributes \
   --load-balancer-arn arn:aws:elasticloadbalancing:ap-southeast-1:123456789012:loadbalancer/app/prod/abc123 \
@@ -319,7 +317,7 @@ Mitigasi tanpa deteksi ibarat pagar tanpa pemeriksaan. Kesulitannya struktural: 
 **🔗 Terkait:** Kalau parser yang bermasalah datang dari dependency atau image dasar, itu wilayah [Software Supply Chain Attack](https://edusoftcenter.com/software-supply-chain-attack-satu-library-ribuan-korban/). Dan kalau tujuan akhir attacker adalah melewati autentikasi, bandingkan pendekatannya dengan [SQL Injection: Studi Kasus Auth Bypass](https://edusoftcenter.com/sql-injection-studi-kasus-auth-bypass-pada-labkeu/) — beda lapisan, sama tujuan.
 :::
 
-## ⏰ Checklist 24 Jam
+## Checklist 24 Jam
 
 Gunakan ini kalau Anda menduga ada desync aktif: laporan bug bounty, CVE baru di komponen yang dipakai, atau gejala aneh seperti user melihat halaman orang lain. Penghentian penyebaran ditaruh di depan, karena investigasi elegan di sistem yang masih bocor cuma memperpanjang jendela damage.
 
@@ -339,7 +337,7 @@ Gunakan ini kalau Anda menduga ada desync aktif: laporan bug bounty, CVE baru di
 ⚠️ Peringatan: Semua contoh di artikel ini adalah fragmen ilustratif untuk lab lokal atau environment milik Anda sendiri, dengan izin tertulis. Jangan menguji request smuggling ke sistem yang bukan milik Anda — mengirim byte yang menggeser batas request orang lain sudah masuk kategori akses tidak sah di banyak yurisdiksi, bahkan kalau Anda tidak membaca datanya. Dampak nyata juga tergantung rantai: CL.0 di endpoint statis tanpa cache mungkin cuma menghasilkan request gagal, sementara CL.TE di depan connection pool bersama bisa berarti kebocoran sesi lintas user.
 :::
 
-## 🎯 Kesimpulan
+## Kesimpulan
 
 HTTP request smuggling bukan bug di kode Anda, melainkan bug di *perjanjian* antar-komponen — perjanjian yang tidak pernah ditulis, hanya diwariskan lewat implementasi. Selama HTTP/1.1 dipakai di salah satu hop, selama connection pool memakai ulang koneksi, dan selama dua parser punya opini berbeda soal batas pesan, kelas ini akan terus muncul.
 
@@ -355,7 +353,7 @@ Kabar baiknya, pertahanannya tidak mahal. Tolak pesan ambigu di edge, normalisas
 - **Deteksi discrepancy, bukan timing** — Burp HTTP Request Smuggler v3 + log anomali framing.
 :::
 
-## ❓ FAQ HTTP Request Smuggling
+## FAQ HTTP Request Smuggling
 
 ### Apa itu HTTP request smuggling?
 
@@ -389,7 +387,7 @@ Tidak sepenuhnya. HTTP/2 mengurangi ambiguitas drastis karena panjang pesan diba
 
 CWE-444, *Inconsistent Interpretation of HTTP Requests*. Frasa "HTTP Request/Response Smuggling" yang sering muncul di advisory adalah judul lama CWE ini sekaligus *alternate term*-nya.
 
-## 📚 Referensi
+## Referensi
 
 Semua sumber diakses 07 Desember 2026.
 

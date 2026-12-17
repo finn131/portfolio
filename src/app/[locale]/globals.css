@@ -656,6 +656,17 @@ blockquote cite {
   margin-top: 1.1rem;
 }
 
+/* Body text is capped to a comfortable measure (~65ch) while code blocks and tables keep the
+   full column width. A 90-character line is tiring to read; 65 is the classic range. */
+.prose-blog > p,
+.prose-blog > ul,
+.prose-blog > ol,
+.prose-blog > blockquote,
+.prose-blog > h2,
+.prose-blog > h3 {
+  max-width: 65ch;
+}
+
 .prose-blog h2,
 .prose-blog h3 {
   font-family: var(--font-display);
@@ -666,18 +677,26 @@ blockquote cite {
 }
 
 .prose-blog h2 {
-  font-size: 1.5rem;
-  margin-top: 2.5rem;
+  font-size: 1.75rem;
+  margin-top: 3rem;
 }
 
 .prose-blog h3 {
-  font-size: 1.2rem;
-  margin-top: 2rem;
+  font-size: 1.3rem;
+  margin-top: 2.25rem;
 }
 
+/* Underline always, not only on hover: colour alone is not a reliable link affordance for
+   low-vision and colour-blind readers. */
 .prose-blog a {
   color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 2px;
+}
+
+.prose-blog a:hover {
+  text-decoration-thickness: 2px;
 }
 
 .prose-blog strong {
@@ -764,6 +783,56 @@ blockquote cite {
 .prose-blog .heading-anchor {
   color: inherit;
   text-decoration: none;
+}
+
+/* Syntax highlight (rehype-highlight / highlight.js classes), mapped onto the site palette
+   instead of importing a stock theme: the stock themes are built for a light page or a different
+   dark, and would fight the graphite/cyan system. Server-rendered spans only - no client JS. */
+.prose-blog .hljs-comment,
+.prose-blog .hljs-quote {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.prose-blog .hljs-keyword,
+.prose-blog .hljs-selector-tag,
+.prose-blog .hljs-literal,
+.prose-blog .hljs-section,
+.prose-blog .hljs-doctag,
+.prose-blog .hljs-type {
+  color: var(--color-accent);
+}
+
+.prose-blog .hljs-string,
+.prose-blog .hljs-regexp,
+.prose-blog .hljs-addition,
+.prose-blog .hljs-attribute {
+  color: #7dd3a0;
+}
+
+.prose-blog .hljs-number,
+.prose-blog .hljs-symbol,
+.prose-blog .hljs-bullet,
+.prose-blog .hljs-variable,
+.prose-blog .hljs-template-variable {
+  color: #e6b673;
+}
+
+.prose-blog .hljs-title,
+.prose-blog .hljs-title.function_,
+.prose-blog .hljs-name,
+.prose-blog .hljs-built_in {
+  color: #9db4ff;
+}
+
+.prose-blog .hljs-attr,
+.prose-blog .hljs-meta,
+.prose-blog .hljs-property {
+  color: var(--color-silver);
+}
+
+.prose-blog .hljs-deletion {
+  color: #f08a8a;
 }
 
 /* Callout: the WordPress box (TL;DR, warnings, related links) flattened to one quiet panel.

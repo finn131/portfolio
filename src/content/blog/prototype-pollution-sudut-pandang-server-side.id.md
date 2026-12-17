@@ -20,9 +20,7 @@ Inilah prototype pollution — kerentanan yang di JavaScript punya sifat unik: i
 4. Pencegahan: tolak key berbahaya di parser, `Object.create(null)` untuk data, merge aman, validasi skema, upgrade lodash dan qs.
 :::
 
----
-
-## 🎯 Apa Itu Prototype Pollution?
+## Apa Itu Prototype Pollution?
 
 Prototype pollution adalah kerentanan di JavaScript ketika attacker berhasil menambahkan atau mengubah properti pada `Object.prototype` — objek induk yang jadi prototype hampir semua objek lain. Karena JavaScript memakai prototype chain untuk resolve properti, satu perubahan di induk otomatis terlihat di seluruh anak: objek yang tidak pernah diisi `isAdmin` tetap akan mengembalikan `true` saat kode membacanya. Klasifikasinya **CWE-1321** (Prototype Pollution), dan ia sering muncul di laporan bersama *deserialization of untrusted data* karena penyebabnya sama: data tak terpercaya diperlakukan sebagai struktur yang sah.
 
@@ -52,7 +50,7 @@ Prototype pollution selalu butuh *sink*: tempat kode yang menerima input attacke
 :::
 :::
 
-## ⚙️ Cara Kerja: 4 Tahap
+## Cara Kerja: 4 Tahap
 
 Rantai serangnya empat tahap: input yang terlihat sah, satu fungsi yang menulis properti tanpa memeriksa nama key, perubahan state yang berlaku global, dan efek yang baru kelihatan saat aplikasi mengambil keputusan.
 
@@ -93,7 +91,7 @@ curl -X PATCH http://localhost:3000/profile/42 \
 # {"ok":true}   ← request sukses, tidak ada error, tidak ada alert
 ```
 
-```text
+```js
 // beberapa detik kemudian, di request lain, milik user lain:
 console.log(Object.keys(profiles["42"])); // ["displayName"] ← own property bersih
 console.log(profiles["42"].isAdmin);      // true  ← diwarisi dari Object.prototype
@@ -113,7 +111,7 @@ Perhatikan detail yang bikin ini licik: own property di `profiles["42"]` tetap b
 (1) **Request-nya sah** — body JSON yang lolos validasi dan mengembalikan 200 tidak masuk kategori anomali di WAF mana pun. (2) **Bug-nya jauh dari penyebabnya** — gejala muncul di modul yang berbeda dari modul yang menyerap payload, jadi stack trace tidak menunjuk ke sink. (3) **Effect-nya pasif** — tidak ada crash, tidak ada error, tidak ada log mencurigakan; aplikasi tetap jalan, hanya keputusannya yang berubah.
 :::
 
-## 🖥️ Server-Side vs Client-Side
+## Server-Side vs Client-Side
 
 Prototype pollution sering dibahas sebagai isu frontend, dan di sana ia memang nyata. Tapi sudut server-side membuatnya jauh lebih berbahaya: skalanya jadi lain level. Di browser, pollution terbatas pada satu tab, satu user, dan hilang saat page reload. Di Node.js, satu request merusak satu *proses* — dan proses itu melayani semua user sekaligus.
 
@@ -131,7 +129,7 @@ Satu konsekuensi operasional yang sering dikira remeh: karena pollution menempel
 **🔗 Terkait:** Prototype pollution satu keluarga dengan kerentanan "input berubah jadi logika". Bandingkan dengan [SQL Injection: Studi Kasus Auth Bypass pada LabKeu](https://edusoftcenter.com/sql-injection-studi-kasus-auth-bypass-pada-labkeu/) — tujuan akhirnya sama (lolos cek authorization), mekanismenya beda total. Untuk efek global lintas pengguna lewat komponen bersama, baca juga [Web Cache Poisoning & Deception](https://edusoftcenter.com/web-cache-poisoning-deception-risiko-di-balik-http-cache/).
 :::
 
-## 📊 Dampak Server-Side
+## Dampak Server-Side
 
 Kerusakannya menyebar ke empat dimensi, dan semuanya menimpa seluruh user dalam satu proses — bukan satu akun seperti kebocoran data biasa.
 
@@ -144,7 +142,7 @@ Kerusakannya menyebar ke empat dimensi, dan semuanya menimpa seluruh user dalam 
 
 Yang membedakan prototype pollution server-side dari kerentanan lain: **damage-nya tidak terlokalisir di satu user**. Pada IDOR, attacker mendapat akses ke satu data milik satu korban. Pada prototype pollution, attacker mengubah perilaku aplikasi untuk seluruh user sekaligus, dan perubahannya tidak tercatat di mana pun.
 
-## 🧾 CVE dan Kasus Nyata
+## CVE dan Kasus Nyata
 
 Kelas ini bukan teori. Ada CVE yang terdokumentasi di dependency yang hampir pasti ada di project Node.js Anda.
 
@@ -157,7 +155,7 @@ Kelas ini bukan teori. Ada CVE yang terdokumentasi di dependency yang hampir pas
 
 Dua hal yang perlu dicatat dari tabel ini. Pertama, `lodash` dan `qs` punya CVE prototype pollution yang muncul berulang selama bertahun-tahun — 2018, 2019, 2022, 2025, sampai 2026 — dan yang terakhir adalah bypass dari fix sebelumnya. Artinya kelas ini bukan bug sekali-patch-selesai; guard yang setengah jalan (mis. hanya memeriksa key string) sudah cukup untuk jebol. Kedua, mayoritas kasus produksi bukan datang dari library terkenal, tapi dari **helper merge internal**: sepuluh baris fungsi yang ditulis untuk merge config, dan tidak pernah diaudit. Baris itulah yang akan Anda temukan kalau melakukan review serius.
 
-## 🛡️ Mitigasi Prototype Pollution
+## Mitigasi Prototype Pollution
 
 Gunakan defense in depth. Tidak ada satu fix tunggal, karena masalahnya ada di dua tempat sekaligus: parser yang menerima key berbahaya, dan kode yang menulis properti secara dinamis. Lapisnya tiga, urut dari yang paling murah: guard di titik masuk, merge dan validasi yang aman, lalu dependency plus deteksi runtime.
 
@@ -236,7 +234,7 @@ setInterval(() => {
 • **Cek cara Anda menulis authorization** — cek berbasis `if (obj.flag)` lebih rapuh daripada nilai eksplisit (`user.role === "admin"`) yang diverifikasi dari sumber terpercaya.
 :::
 
-## ⏰ Checklist 24 Jam
+## Checklist 24 Jam
 
 Gunakan checklist ini saat proses Anda diduga terpollute. Gejalanya beragam: fitur berubah sendiri, user biasa bisa masuk area admin, atau server crash tanpa sebab. Kadang pemicunya sekadar advisory — Anda sadar salah satu dependency Anda jadi sink. Ini urutannya:
 
@@ -256,7 +254,7 @@ Gunakan checklist ini saat proses Anda diduga terpollute. Gejalanya beragam: fit
 ⚠️ Peringatan: Checklist ini pedoman umum. Dampak nyata sangat tergantung pada apa yang terpollute: kalau yang tertimpa adalah method bawaan (`toString`, `then`) atau objek yang nilainya masuk ke template engine dan eksekusi perintah, penanganannya naik kelas jadi insiden serius — pertimbangkan forensik penuh dan rotasi credential, bukan hanya restart. Semua contoh payload di artikel ini bersifat ilustratif dan hanya untuk environment lab atau authorized test milik Anda sendiri.
 :::
 
-## 🎯 Kesimpulan
+## Kesimpulan
 
 Prototype pollution bukan kerentanan eksotis. Ia adalah konsekuensi langsung dari cara JavaScript resolve properti, dan hampir semua backend Node.js yang menerima objek dari luar punya permukaan untuknya. Yang bikin berbahaya bukan kompleksitasnya — payload-nya justru pendek dan kelihatan sah — melainkan cakupannya: satu request mengubah prototype yang dipakai bersama seluruh proses, untuk semua user, sampai Anda restart.
 
@@ -272,7 +270,7 @@ Kabar baiknya, pencegahannya murah dan jelas. Guard key di middleware, `Object.c
 - Sentinel runtime + test regresi payload — deteksi dalam menit, bukan minggu.
 :::
 
-## ❓ FAQ Prototype Pollution
+## FAQ Prototype Pollution
 
 ### Apa itu prototype pollution?
 

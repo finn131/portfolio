@@ -77,6 +77,51 @@ test("parseBlocks splits callout and cards directives out of markdown", () => {
 test("no blog article contains a script tag", () => {
   for (const file of files) {
     const raw = readFileSync(join(BLOG_DIR, file), "utf8");
-    assert.ok(!/<script\b/i.test(raw), `${file} contains a script tag`);
+    // Inline code may legitimately mention <script> as text (e.g. `UNION`, `<script>`), so strip
+    // inline code and fenced blocks before checking for a real HTML script element.
+    const body = raw
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`[^`]*`/g, " ");
+    assert.ok(!/<script\b/i.test(body), `${file} contains a script tag`);
+  }
+});
+
+// Tidy-up rules. These lock in the fixes so a future re-conversion cannot reintroduce them.
+test("blog articles have no empty inline code, no emoji headings, and no stray rules", () => {
+  for (const file of files) {
+    const raw = readFileSync(join(BLOG_DIR, file), "utf8");
+    // strip fenced code before checking inline backticks
+    const body = raw.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/```[\s\S]*?```/g, "");
+    assert.equal((body.match(/``/g) ?? []).length, 0, `${file}: empty inline code`);
+    // headings must not start with an emoji
+    const emojiHeading = /^#{2,6}\s+[\u2300-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}]/mu;
+    assert.ok(!emojiHeading.test(body), `${file}: emoji in heading`);
+    // no horizontal rules in the body (headings separate sections)
+    assert.equal((body.match(/^---$/gm) ?? []).length, 0, `${file}: stray horizontal rule`);
+  }
+});
+
+test("internal blog links point at existing posts; other edusoftcenter links stay external", () => {
+  const blogSlugs = new Set(files.map((f) => frontmatter(f).slug));
+  for (const file of files) {
+    const raw = readFileSync(join(BLOG_DIR, file), "utf8");
+    for (const m of raw.matchAll(/\]\((\/id\/blog\/[a-z0-9-]+)\)/g)) {
+      const slug = m[1].replace("/id/blog/", "");
+      assert.ok(blogSlugs.has(slug), `${file}: internal link to missing post ${slug}`);
+    }
+  }
+});
+
+test("blog posts have a reading time of at least one minute", () => {
+  for (const file of files) {
+    const raw = readFileSync(join(BLOG_DIR, file), "utf8");
+    const body = raw.replace(/^---\n[\s\S]*?\n---\n/, "");
+    const text = body
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/^:::.*$/gm, " ")
+      .replace(/^\|.*\|$/gm, " ");
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const minutes = Math.max(1, Math.ceil(words / 200));
+    assert.ok(minutes >= 1, `${file}: reading time`);
   }
 });

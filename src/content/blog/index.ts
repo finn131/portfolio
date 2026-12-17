@@ -17,6 +17,7 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeSlug from "rehype-slug";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import rehypeHighlight from "rehype-highlight";
 import rehypeStringify from "rehype-stringify";
 
 export type BlogPost = {
@@ -29,6 +30,9 @@ export type BlogPost = {
   locale: "id";
   status: "verified" | "draft";
   body: string;
+  // Estimated minutes to read, from the word count at ~200 wpm. Derived from the text itself,
+  // not authored, so it cannot disagree with the article.
+  readingMinutes: number;
 };
 
 // A rendered block: either a markdown chunk or one of the directive blocks the converter emits.
@@ -50,6 +54,7 @@ function readAll(): BlogPost[] {
   return files.map((file) => {
     const raw = readFileSync(join(BLOG_DIR, file), "utf8");
     const { data, content } = matter(raw);
+    const body = content.trim();
     return {
       slug: String(data.slug ?? file.replace(/\.id\.md$/, "")),
       title: String(data.title ?? ""),
@@ -59,9 +64,22 @@ function readAll(): BlogPost[] {
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
       locale: "id" as const,
       status: data.status === "draft" ? "draft" : "verified",
-      body: content.trim(),
+      body,
+      readingMinutes: estimateReadingMinutes(body),
     };
   });
+}
+
+// ~200 words per minute, minimum 1. Counts plain words only: code fences, tables, and directive
+// lines are stripped first so a long code sample does not inflate the estimate.
+function estimateReadingMinutes(body: string): number {
+  const text = body
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^:::.*$/gm, " ")
+    .replace(/^\|.*\|$/gm, " ")
+    .replace(/[#>*_`~\-]/g, " ");
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 200));
 }
 
 // Date comes from the file's modification time when the frontmatter has none. The articles were
@@ -100,6 +118,9 @@ async function mdToHtml(md: string): Promise<string> {
       behavior: "wrap",
       properties: { className: ["heading-anchor"] },
     })
+    // Server-side only: the highlighted HTML is emitted at build time, so highlight.js never
+    // ships to the client. Unknown languages are left as plain text rather than throwing.
+    .use(rehypeHighlight, { detect: false, plainText: ["text"] })
     .use(scrollableFocusable)
     .use(rehypeStringify)
     .process(md);

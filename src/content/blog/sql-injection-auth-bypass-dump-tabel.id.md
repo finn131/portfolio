@@ -19,9 +19,7 @@ SQL injection adalah kerentanan yang terdengar abstrak sampai Anda benar-benar m
 5. Fix: prepared statement dengan placeholder ? — terbukti di endpoint kembar yang aman.
 :::
 
----
-
-## 🎯 Apa Itu SQL Injection (CWE-89)?
+## Apa Itu SQL Injection (CWE-89)?
 
 Bayangkan Anda menulis surat dalam bahasa Indonesia, tapi memotong kata-kata dari surat orang lain di tengah kalimat. Kalimat Anda tetap sah secara tata bahasa, tapi maksudnya sudah berubah. SQL injection bekerja persis begitu: input pengguna masuk ke dalam query dan ikut menentukan strukturnya.
 
@@ -43,7 +41,7 @@ Jika endpoint menerima write, DROP dan UPDATE bisa dieksekusi lewat jalur yang s
 
 Perhatikan bahwa ketiga risiko itu tidak butuh kode yang rumit. Semuanya berasal dari satu keputusan: bagaimana input masuk ke query.
 
-## 🧪 Konteks: LabKeu dan Ruang Lingkup Temuan
+## Konteks: LabKeu dan Ruang Lingkup Temuan
 
 Studi kasus ini diambil dari pentest terotorisasi terhadap LabKeu — aplikasi web replika yang sengaja dibangun rapuh untuk latihan, berjalan di sebuah VM VirtualBox pada jaringan bridge. Lab ini sengaja dirancang dengan kelas kerentanan yang beragam; artikel ini sengaja hanya membahas satu, agar fokus.
 
@@ -57,7 +55,7 @@ Studi kasus ini diambil dari pentest terotorisasi terhadap LabKeu — aplikasi w
 
 Skor 9.8 bukan angka kosmetik. Vektor PR:N berarti tidak butuh akun apa pun untuk memulai, dan C:H / I:H berarti data bisa dibaca sekaligus dimodifikasi. Endpoint yang gagal menjaga batas antara data dan kode adalah akar masalahnya.
 
-## 🔬 Akar Masalah: Dua Baris yang Membedakan Aman dan Bahaya
+## Akar Masalah: Dua Baris yang Membedakan Aman dan Bahaya
 
 Aplikasi ini punya dua endpoint login yang hampir identik. Satu merakit query dengan menyambung string, satu lagi menggunakan parameter. Membandingkan keduanya membuat penyebabnya tidak perlu ditebak — keduanya ada di source yang sama, berdampingan.
 
@@ -87,11 +85,11 @@ Versi kedua mengirim query dan data secara terpisah. Database menerima ? sebagai
 💡 Insight kunci: jarak antara yang aman dan yang berbahaya hanya beberapa karakter: + versus ?. Tidak ada algoritma rumit, tidak ada library tambahan, tidak ada konfigurasi yang keliru.
 :::
 
-## 💥 Bukti 1: Auth Bypass Tanpa Password
+## Bukti 1: Auth Bypass Tanpa Password
 
 Payload pertama tidak bothered mencoba menebak kredensial. Ia membuat kondisi WHERE selalu bernilai benar.
 
-```text
+```sql
 username = admin' OR '1'='1' --
 password = apa saja
 ```
@@ -110,7 +108,7 @@ Dipecah menjadi tiga bagian:
 
 Hasilnya benar-benar cuplikan, bukan asumsi:
 
-```text
+```http
 Found. Redirecting to /dashboard
 ```
 
@@ -118,7 +116,7 @@ Found. Redirecting to /dashboard
 ⚠️ Catatan teknis: tanda -- wajib diikuti spasi. Tanpa spasi, MySQL memperlakukannya sebagai operator minus ganda, bukan awal komentar — dan payload tidak akan bekerja. Ini detail kecil yang sering membuat orang menyimpulkan "SQLi-nya gagal" padahal sintaksnya salah.
 :::
 
-## 💥 Bukti 2: Membaca Password Plaintext dari Tabel users
+## Bukti 2: Membaca Password Plaintext dari Tabel users
 
 Auth bypass baru membuka pintu. Bukti kedua menunjukkan apa yang terjadi setelah pintu terbuka: kolom password bisa dibaca langsung dari database.
 
@@ -147,14 +145,14 @@ password = apa saja
 
 Respons dashboard yang tersimpan menunjukkan kebocoran itu nyata, bukan inferensi:
 
-```text
+```html
 <h2>Dashboard</h2>
 <p>Masuk sebagai: PW:[password123] (perusahaan)</p>
 ```
 
 Nilai PW:[password123] diambil langsung dari kolom password pada tabel users. Ini bukan hash — password tersimpan plaintext. Satu SQLi dengan demikian membocorkan seluruh kredensial yang bisa diakses akun database aplikasi, sekaligus memberi tahu penyerang password mana yang bisa dipakai ulang di layanan lain.
 
-## 🧪 Bukti 3: Uji Kontrol di Endpoint yang Sama
+## Bukti 3: Uji Kontrol di Endpoint yang Sama
 
 Payload yang sama dikirim ke POST /login — endpoint kembar yang memakai parameterized query:
 
@@ -169,7 +167,7 @@ Username atau password salah.
 
 Uji kontrol ini yang membuat temuan menjadi bukti, bukan dugaan. Input identik, dua implementasi berbeda, dua hasil berbeda — penyebabnya terisolasi ke satu hal: cara parameter dikirim. Di laporan yang sama, payload yang sama pada /login-noportal juga bisa memunculkan pesan Query error: Host '<host internal>' is not allowed to connect to this MySQL, menandakan aplikasi juga menumpahkan pesan error database mentah ke klien.
 
-## 📊 Dampak dan Rantai Serangan
+## Dampak dan Rantai Serangan
 
 :::cards
 :::card 🚪 Akses
@@ -197,7 +195,7 @@ Tanpa kredensial
 
 Titik berangkat dari kerentanan paling dangkal — input yang tidak dipisah dari sintaks — menuju kendali penuh atas sesi orang lain. Semua langkah berikutnya punya akar masalah yang sama.
 
-## 🛡️ Remediasi: Bukan Celah, Tapi Konfigurasi
+## Remediasi: Bukan Celah, Tapi Konfigurasi
 
 Kabar baiknya: kerentanan ini tidak butuh arsitektur ulang. Prioritas P0 di laporan pentest ini hanya satu hal — mengganti konkattenasi dengan prepared statement — dengan perkiraan usaha satu jam.
 
@@ -213,7 +211,7 @@ Kabar baiknya: kerentanan ini tidak butuh arsitektur ulang. Prioritas P0 di lapo
 | Scope user database ke host aplikasi | ± 15 menit | Memblokir akses lateral antar host |
 | Pesan error generik | ± 30 menit | Menghentikan kebocoran struktur DB |
 
-## 🔁 Pencegahan Sistemik dan Checklist Review
+## Pencegahan Sistemik dan Checklist Review
 
 Memperbaiki satu endpoint tidak mencegah yang berikutnya. Yang perlu diubah adalah aturan yang membuat vuln ini sulit terjadi sama sekali.
 
@@ -227,7 +225,7 @@ Memperbaiki satu endpoint tidak mencegah yang berikutnya. Yang perlu diubah adal
 - Uji tiap endpoint yang punya input — login, signup, filter, sorting, pencarian, ekspor. Kandidat SQLi ada di mana pun nilai dinamis masuk ke query.
 - Cari pola, bukan hanya satu file di code review: pemakaian + atau query() dengan string yang menyatu adalah smell yang konsisten.
 
-## ⚙️ Alur Validasi Manual yang Diterapkan
+## Alur Validasi Manual yang Diterapkan
 
 Kasus ini dibuktikan tidak dengan satu payload, tapi dengan lima langkah berurutan. Urutan inilah yang membedakan temuan yang bisa ditindaklanjuti dari temuan yang hanya berupa dugaan.
 
@@ -241,7 +239,7 @@ Kasus ini dibuktikan tidak dengan satu payload, tapi dengan lima langkah berurut
 ✨ Tips praktis: uji kontrol sering diabaikan di laporan yang malas. Tan thereof, \"SQLi berhasil\" bisa jadi penjelasan lain — cache, perbedaan rate limit, atau kebetulan. Dua endpoint dengan implementasi berbeda, satu payload: itu argumen yang sulit dibantah.
 :::
 
-## 🎯 Kesimpulan
+## Kesimpulan
 
 SQL injection bukan masalah yang mysterious. Ia muncul ketika input pengguna diperlakukan sebagai bagian dari sintaks SQL, dan hilang ketika input itu dipisahkan secara tegas. Tidak ada algoritma eksotis, tidak ada konfigurasi yang sophisticated — hanya satu keputusan di dalam satu baris query.
 
@@ -254,7 +252,7 @@ Yang membuat temuan F2 ini tajam adalah pengujiannya yang langsung: endpoint yan
 - Konfirmasi dengan uji kontrol: payload identik pada endpoint aman memastikan penyebabnya, bukan kebetulan.
 :::
 
-## ❓ FAQ: SQL Injection
+## FAQ: SQL Injection
 
 ### Apa bedanya SQL injection dan XSS?
 
